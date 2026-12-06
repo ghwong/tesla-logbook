@@ -1,7 +1,7 @@
 services:
-  teslamate-logbook:
+  tesla-logbook:
     build: .
-    container_name: teslamate-logbook
+    container_name: tesla-logbook
     restart: unless-stopped
     env_file:
       - .env
@@ -14,10 +14,10 @@ services:
     networks:
       - teslamate_default
 
-# The Logbook rides on top of your existing TeslaMate stack: it joins
-# TeslaMate's Docker network so it can reach the TeslaMate database.
-# The network name is "<project>_default" for your TeslaMate compose
-# project — if your TeslaMate folder/project is named something else,
+# The Logbook rides on top of your existing logger stack: it joins
+# the logger's Docker network so it can reach its database.
+# The network name is "<project>_default" for the logger's compose
+# project — if that folder/project is named something else,
 # adjust the network name below to match.
 networks:
   teslamate_default:

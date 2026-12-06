@@ -12,5 +12,5 @@
  {% if page > 1 %}<a href="?month={{ month }}&page={{ page-1 }}">← Newer</a>{% endif %}
  {% if charges|length == 100 %}<a href="?month={{ month }}&page={{ page+1 }}">Older →</a>{% endif %}
 </div>
-<p class="muted">Costs come from TeslaMate: priced by the location's per-kWh rate where one is set (e.g. Home, Work). Efficiency = kWh added ÷ kWh used, like TeslaFi — it shows where the energy used was recorded (all live-logged sessions, plus some imported ones; most imported home sessions didn't carry it). Supercharger/DC sessions show a cost only when a rate is known — real Supercharger invoice amounts are the next upgrade.</p>
+<p class="muted">Costs come from the logger: priced by the location's per-kWh rate where one is set (e.g. Home, Work). Efficiency = kWh added ÷ kWh used, like TeslaFi — it shows where the energy used was recorded (all live-logged sessions, plus some imported ones; most imported home sessions didn't carry it). Supercharger/DC sessions show a cost only when a rate is known — real Supercharger invoice amounts are the next upgrade.</p>
 {% endblock %}

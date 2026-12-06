@@ -57,7 +57,7 @@
 <div class="card" style="margin:0">
   <h3 style="margin-top:0">Software updates</h3>
   {% for u in ups %}<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border)"><span>{{ u.version }}</span><span class="muted">{{ u.d.strftime('%b %d, %Y') }}</span></div>{% endfor %}
-  {% if not ups %}<p class="muted">No updates recorded this year — TeslaMate only logs updates it witnesses live, and it started watching in Dec 2026.</p>{% endif %}
+  {% if not ups %}<p class="muted">No updates recorded this year — The logger only records updates it witnesses live, so updates from before it was set up are not listed.</p>{% endif %}
 </div>
 </div>
 <style>@media (max-width: 900px){ .ygrid{ grid-template-columns:1fr !important; } } @media (max-width: 1100px){ .rgrid{ grid-template-columns:repeat(2,1fr) !important; } }</style>

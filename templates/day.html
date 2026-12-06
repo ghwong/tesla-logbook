@@ -399,5 +399,5 @@
  });
 </script>
 {% endif %}
-<p class="muted">Battery % on drive cards is fractional, computed from rated range against your car's estimated 100% range ({{ full_mi|num(1) }} mi) — the same method TeslaFi uses; the car's gauge only reports whole %. Drive cost is energy used × ${{ RATE }}/kWh (your Home rate). Parked bands are the gaps between recorded drives and charges; the −mi figure is rated range lost while parked. TeslaFi splits parked time into Sleeps and Idles; TeslaMate's imported state history is too coarse for that split on past days, so the sidebar shows one Parked total — live-logged days will sharpen this.</p>
+<p class="muted">Battery % on drive cards is fractional, computed from rated range against your car's estimated 100% range ({{ full_mi|num(1) }} mi) — the same method TeslaFi uses; the car's gauge only reports whole %. Drive cost is energy used × ${{ RATE }}/kWh (your Home rate). Parked bands are the gaps between recorded drives and charges; the −mi figure is rated range lost while parked. TeslaFi splits parked time into Sleeps and Idles; the logger's imported state history is too coarse for that split on past days, so the sidebar shows one Parked total — live-logged days will sharpen this.</p>
 {% endblock %}

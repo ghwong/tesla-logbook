@@ -1,4 +1,4 @@
--- Run this once against your TeslaMate database as the database superuser,
+-- Run this once against your data logger's database as the superuser,
 -- for example:
 --   docker exec -i <your-teslamate-db-container> psql -U teslamate -d teslamate < setup-db-user.sql
 --
@@ -7,8 +7,8 @@
 -- UI_DB_PASSWORD. The Logbook never writes to the database; this user
 -- cannot change or delete anything.
 
-CREATE USER teslamate_ui WITH PASSWORD 'change-me';
-GRANT CONNECT ON DATABASE teslamate TO teslamate_ui;
-GRANT USAGE ON SCHEMA public TO teslamate_ui;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO teslamate_ui;
-GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO teslamate_ui;
+CREATE USER logbook_ro WITH PASSWORD 'change-me';
+GRANT CONNECT ON DATABASE teslamate TO logbook_ro;
+GRANT USAGE ON SCHEMA public TO logbook_ro;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO logbook_ro;
+GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO logbook_ro;

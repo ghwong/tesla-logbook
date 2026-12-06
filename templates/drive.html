@@ -215,7 +215,7 @@ function buildChart(svg, tip, opts){
 }
 
 const odo0 = PTS.length ? PTS[0].odo_mi : 0;
-// TeslaMate only stamps cabin/outside temps on some streamed points; carry the
+// The logger only stamps cabin/outside temps on some streamed points; carry the
 // last reading forward (and back-fill the head) so tooltips always show them.
 (function(){ let lo = null, li = null, lt = null, lm = 0, ld = null;
   for (const p of PTS){ if (p.out_f !== null) lo = p.out_f; else if (lo !== null) p.out_f = lo;

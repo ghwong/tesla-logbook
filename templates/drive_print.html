@@ -25,5 +25,5 @@
  {% if d.elev_strip %}<div style="margin-top:12px">{{ d.elev_strip|safe }}
  <div class="muted" style="font-size:12.5px">Elevation · Gain {{ d.gain_ft|num }} ft / Loss −{{ d.loss_ft|num }} ft / Total {{ d.elev_ft|sgn }} ft</div></div>{% endif %}
 </div>
-<p class="muted">Tesla Logbook · generated from TeslaMate data · battery % is fractional (rated-range based), cost at ${{ RATE }}/kWh.</p>
+<p class="muted">Tesla Logbook · generated from logger data · battery % is fractional (rated-range based), cost at ${{ RATE }}/kWh.</p>
 {% endblock %}

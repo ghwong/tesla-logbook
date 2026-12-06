@@ -20,17 +20,19 @@ BAR_PSI = 14.5038
 DRIVE_WH = float(os.environ.get("RATED_WH_MI", "245"))
 # $/kWh used to price drive/charge energy (your home electricity rate).
 HOME_RATE = float(os.environ.get("ELECTRICITY_RATE", "0.12"))
-# Public URL of your TeslaMate web UI (used for a "Geofences editor" link).
-TESLAMATE_URL = os.environ.get("TESLAMATE_URL", "http://localhost:4000").rstrip("/")
+# Public URL of your data logger's web UI (used for a "Geofences editor" link).
+LOGGER_URL = os.environ.get("LOGGER_URL", os.environ.get("TESLAMATE_URL", "http://localhost:4000")).rstrip("/")
+# Public URL of your Grafana (used for the "Grafana" link in the header).
+GRAFANA_URL = os.environ.get("GRAFANA_URL", "http://localhost:3000").rstrip("/")
 MPGE_KWH = 33.705  # kWh per gallon-equivalent (EPA)
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 TIRES_FILE = os.path.join(DATA_DIR, "tires.json")
 
 def db():
     return psycopg2.connect(
-        host=os.environ.get("DB_HOST", "teslamate-database-1"),
+        host=os.environ.get("DB_HOST", "database"),
         dbname=os.environ.get("DB_NAME", "teslamate"),
-        user=os.environ.get("DB_USER", "teslamate_ui"),
+        user=os.environ.get("DB_USER", "logbook_ro"),
         password=os.environ["UI_DB_PASSWORD"],
         cursor_factory=psycopg2.extras.RealDictCursor)
 
@@ -468,11 +470,11 @@ def weather_for(lat, lng, when):
 
 _tf_offset = {}
 def tf_number(kind, row_id, start_date):
-    """Display number for a drive/charge. By default this is TeslaMate's own
+    """Display number for a drive/charge. By default this is the logger's own
     sequential rank. If you migrated from TeslaFi and want TeslaFi's numbering
     to continue seamlessly, set TF_DRIVE_ANCHOR_ID / TF_DRIVE_ANCHOR_NUM and
     TF_CHARGE_ANCHOR_ID / TF_CHARGE_ANCHOR_NUM to one known matching pair each
-    (a TeslaMate id and the TeslaFi number for the same drive/charge); numbers
+    (a logger-side id and the TeslaFi number for the same drive/charge); numbers
     are then rank-based off that anchor and may drift a few over long spans
     where the two systems split/merge drives differently."""
     pref = "TF_DRIVE" if kind == "drive" else "TF_CHARGE"
@@ -930,7 +932,7 @@ def inject_status():
             _status_cache["t"] = _time.time()
         except Exception:
             pass  # keep the last good status; the stale timestamp retries next request
-    return {"status": _status_cache["v"], "APP_TZ": TZ, "RATE": f"{HOME_RATE:.2f}"}
+    return {"status": _status_cache["v"], "APP_TZ": TZ, "RATE": f"{HOME_RATE:.2f}", "LOGGER_URL": LOGGER_URL, "GRAFANA_URL": GRAFANA_URL}
 
 def fmt_dt(v): return v.strftime("%b %d, %Y %I:%M %p") if v else "—"
 def fmt_d(v): return v.strftime("%b %d, %Y") if v else "—"
@@ -1039,7 +1041,7 @@ def drives_records():
     sections = [("Longest drives", ["Miles", "From", "To", "Date"], longest),
                 ("Most frequent routes", ["Count", "From", "To"], frequent)]
     return render_template("records.html", title="Drive lifetime records", cards=cards, sections=sections,
-                           note="Records cover the current car only (Nov 2024 onward, as imported into TeslaMate). TeslaFi's all-time records include your previous Model Y back to 2022 — that history stays in the TeslaFi archive export on file. Battery-temperature records are not available: TeslaMate does not record battery temperature.")
+                           note="Records are computed from the drives and charges held in the database, for the current car. Battery-temperature records are not available: the logger does not record battery temperature.")
 
 @app.route("/charges/records")
 def charges_records():
@@ -1299,7 +1301,7 @@ def odometer():
         tiles.append((f"{float(cur)-first_mi:,.0f} mi", f"Logged since {t0.strftime('%b %d, %Y')}"))
     return render_template("chart.html", title="Odometer graph", chart_data=chart_data,
                            tiles=tiles,
-                           note="Daily maximum odometer reading across the full logged history (both cars' data lives in TeslaFi's archive; this graph shows what TeslaMate holds: the current car from Nov 2024).")
+                           note="Daily maximum odometer reading across the full logged history held in the database.")
 
 @app.route("/tires/pressure")
 def tire_pressure():
@@ -1313,10 +1315,9 @@ def tire_pressure():
         pp = [[float(p["t"]), float(p[key])] for p in pts if p[key] is not None]
         if pp: series.append({"name": label, "color": color, "dec": 1, "unit": " psi", "pts": pp})
     chart_data = {"xKind": "date", "fill": False, "series": series} if series else None
-    note = ("Daily tire pressure per wheel. History to Nov 2024 was backfilled from TeslaFi's own tire-pressure "
-            "chart export (their raw CSV export has no tire-pressure columns); from Dec 2, 2026 the readings are "
-            "TeslaMate's own live logging. Values are stored at the car's native 0.1 bar steps, so a reading can "
-            "differ from TeslaFi's psi display by up to ~0.7 psi.")
+    note = ("Daily tire pressure per wheel. Values are stored at the car's native 0.1 bar steps, so a reading "
+            "can differ from TeslaFi's psi display by up to ~0.7 psi. The car only broadcasts pressures "
+            "intermittently, so readings are sparse.")
     return render_template("chart.html", title="Tire pressure graph", chart_data=chart_data, tiles=[], note=note)
 
 @app.route("/battery")
@@ -1408,7 +1409,7 @@ def locations():
     return render_template("table.html", title="Locations", tiles=[],
                            sections=[("Labeled locations (geofences)", ["Name", "Radius", "Drive endpoints", "Charges"], labeled),
                                      ("Top unlabeled locations", ["Place", "Drive endpoints"], unlabeled)],
-                           note=f'To label a location or adjust a geofence, use TeslaMate itself: <a href="{TESLAMATE_URL}/geofences" target="_blank">Geofences editor</a>. New labels apply to future drives automatically (that is TeslaFi\'s "Auto tag drives").')
+                           note=f'To label a location or adjust a geofence, use the logger itself: <a href="{LOGGER_URL}/geofences" target="_blank">Geofences editor</a>. New labels apply to future drives automatically (that is TeslaFi\'s "Auto tag drives").')
 
 @app.route("/lifetime-map")
 def lifetime_map():
@@ -1518,7 +1519,7 @@ from datetime import date as _date
 
 
 def _local_bounds(d0, d1):
-    """Local dates [d0, d1) -> naive UTC bounds for TeslaMate timestamps."""
+    """Local dates [d0, d1) -> naive UTC bounds for logger timestamps."""
     la = ZoneInfo(TZ)
     a = datetime(d0.year, d0.month, d0.day, tzinfo=la).astimezone(timezone.utc).replace(tzinfo=None)
     b = datetime(d1.year, d1.month, d1.day, tzinfo=la).astimezone(timezone.utc).replace(tzinfo=None)

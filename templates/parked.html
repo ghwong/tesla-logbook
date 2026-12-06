@@ -14,8 +14,8 @@
   <a class="btn" href="/parked.csv?kind={{ kind }}&from={{ d_from }}&to={{ d_to }}&min_h={{ min_h }}">⬇ CSV</a>
 </form>
 <p class="muted">{{ total_n }} session{{ 's' if total_n != 1 }} · {{ tot_h|num(1) }} hours total{% if total_n > 300 %} · showing the 300 most recent{% endif %}.
-{% if kind == 'sleep' %}Sleep = the car fully asleep (TeslaMate "asleep" state).{% else %}Idle = parked and awake, with drives and charges cut out.{% endif %}
-Imported history (before Dec 2, 2026) comes from TeslaFi's coarse state log, so older sessions are approximate blocks, not minute-exact.</p>
+{% if kind == 'sleep' %}Sleep = the car fully asleep (the logger's "asleep" state).{% else %}Idle = parked and awake, with drives and charges cut out.{% endif %}
+Imported history comes from TeslaFi's coarse state log, so imported sessions are approximate blocks, not minute-exact.</p>
 <div class="card" style="overflow:auto">
 <table>
   <tr><th>Start</th><th>End</th><th>Duration</th><th>Location</th><th>Rated range lost</th></tr>

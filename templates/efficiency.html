@@ -70,8 +70,7 @@
   <p class="muted" style="font-size:12.5px;margin:10px 0 0">How drives are counted — whole drive: each drive counts once, at its average
   {% if kind == 'speed' %}speed{% else %}outside temperature{% endif %} (TeslaFi's default method). The heatmap places each drive in one cell by its
   average speed and average outside temperature; the cell value is the miles-weighted Wh/mi of the drives in it. Hover a cell for its drive count.
-  Figures cover your current car only (Nov 2024 onward); TeslaFi's pages also include your previous Model Y back to 2022, which is why its
-  all-time average (263 Wh/mi) differs.</p>
+  Figures cover your current car only, for the history held in the database.</p>
 </div>
 
 {% include "_charts.html" %}

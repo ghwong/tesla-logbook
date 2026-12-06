@@ -102,14 +102,14 @@
     <a href="{{ url_for('drives_summary') }}">Drive summary</a>
     <a href="{{ url_for('drives_records') }}">Lifetime records</a>
     <a href="{{ url_for('drives_search') }}">Drive search &amp; download</a>
-    <span class="dis">Add a drive <i>— TeslaMate logs automatically</i></span>
+    <span class="dis">Add a drive <i>— the logger logs automatically</i></span>
     <a href="{{ url_for('trips') }}">Road trips</a>
     <span class="dis">Shared drives <i>— not available</i></span>
     <a href="{{ url_for('drives_hidden') }}">Hidden drives</a>
     <div class="grp">Efficiency &amp; vehicle</div>
     <a href="{{ url_for('eff_temperature') }}">Temperature efficiency</a>
     <a href="{{ url_for('eff_speed') }}">Speed efficiency</a>
-    <span class="dis">FSD report <i>— TeslaMate doesn't record FSD</i></span>
+    <span class="dis">FSD report <i>— the logger doesn't record FSD</i></span>
     <a href="{{ url_for('odometer') }}">Odometer graph</a>
     <a href="{{ url_for('tires') }}">Tires</a>
     <a href="{{ url_for('tire_pressure') }}">Tire pressure graph</a>
@@ -123,7 +123,7 @@
     <a href="{{ url_for('charges_summary') }}">Charge summary</a>
     <a href="{{ url_for('charges_records') }}">Lifetime records</a>
     <a href="{{ url_for('charges_search') }}">Charge search &amp; download</a>
-    <span class="dis">Add a charge <i>— TeslaMate logs automatically</i></span>
+    <span class="dis">Add a charge <i>— the logger logs automatically</i></span>
     <a href="{{ url_for('battery') }}">Battery report</a>
     <span class="dis">Battery temperature <i>— not recorded</i></span>
     <span class="dis">Supercharger invoices <i>— Tesla account only</i></span>
@@ -132,8 +132,8 @@
   <a href="{{ url_for('drives') }}">Drive log</a>
   <a href="{{ url_for('charges') }}">Charge log</a>
   <a href="{{ url_for('software') }}">Software</a>
-  <a href="http://192.168.1.209:3000" target="_blank">Grafana ↗</a>
-  <a href="http://192.168.1.209:4000" target="_blank">TeslaMate ↗</a>
+  <a href="{{ GRAFANA_URL }}" target="_blank">Grafana ↗</a>
+  <a href="{{ LOGGER_URL }}" target="_blank">Logger ↗</a>
  </nav>
  {% if status %}
  <div class="status" id="hdrStatus">

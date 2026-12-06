@@ -1,17 +1,18 @@
 # Tesla Logbook
 
-**A TeslaFi-style logbook for TeslaMate users.**
+**A TeslaFi-style logbook for your self-hosted Tesla data.**
 
-You switched from TeslaFi to [TeslaMate](https://github.com/teslamate-org/teslamate)
-to keep your data self-hosted — but you miss TeslaFi's way of browsing it:
-pick a day, see every drive and charge as a card, follow the battery curve.
-TeslaMate's Grafana dashboards are great for statistics, but they're not a
-logbook.
+> This project is an unofficial community tool and is not affiliated with, endorsed by, or supported by the official TeslaMate project.
+
+You switched from TeslaFi to a self-hosted data logger to keep your data
+yours — but you miss TeslaFi's way of browsing it: pick a day, see every
+drive and charge as a card, follow the battery curve. Grafana dashboards
+are great for statistics, but they're not a logbook.
 
 Tesla Logbook is that missing front-end. It rides on top of your existing
-TeslaMate installation and reads its database (read-only) to present your
-drives, charges and days the way TeslaFi does — fractional battery %, rated
-miles, efficiency, costs — all self-hosted, all yours.
+installation and reads its database (read-only) to present your drives,
+charges and days the way TeslaFi does — fractional battery %, rated miles,
+efficiency, costs — all self-hosted, all yours.
 
 ![Day view](docs/screenshot-day.png)
 
@@ -93,7 +94,7 @@ The important ones:
 | `TZ` | Timezone for all displayed times |
 | `ELECTRICITY_RATE` | Home electricity price ($/kWh) for cost figures |
 | `RATED_WH_MI` | Your car's rated Wh per rated mile (drive energy math) |
-| `TESLAMATE_URL` | URL of your TeslaMate UI (geofence-editor link) |
+| `LOGGER_URL` | URL of your logger's web UI (geofence-editor link) |
 | `DB_HOST` / `DB_NAME` / `DB_USER` / `UI_DB_PASSWORD` | Database connection |
 | `TF_*_ANCHOR_*` | Optional: continue TeslaFi's drive/charge numbering |
 
@@ -126,4 +127,4 @@ Assistant uses.
 
 MIT — see [LICENSE](LICENSE).
 
-Not affiliated with Tesla, Inc., TeslaFi, or the TeslaMate project.
+Not affiliated with Tesla, Inc. or TeslaFi.
