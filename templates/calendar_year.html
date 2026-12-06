@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block body %}
+<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+  <h1 style="margin:0">{{ y }}</h1>
+  <a class="btn" href="/calendar/year?year={{ y-1 }}">‹ {{ y-1 }}</a>
+  <a class="btn" href="/calendar/year?year={{ y+1 }}">{{ y+1 }} ›</a>
+  <form method="get" action="/calendar/year">
+    <select name="year" onchange="this.form.submit()">{% for yy in years|reverse %}<option value="{{ yy }}" {% if yy == y %}selected{% endif %}>{{ yy }}</option>{% endfor %}</select>
+  </form>
+  <a href="/calendar/review?year={{ y }}" style="margin-left:auto">Year in Review →</a>
+</div>
+
+<div class="tiles">
+  <div class="tile"><div class="v">{{ driving.miles|num(0) }}</div><div class="l">Miles driven</div><div class="s">{{ driving.time }} driving</div></div>
+  <div class="tile"><div class="v">{{ driving.kwh|num(0) }} kWh</div><div class="l">Energy used</div><div class="s">{% if driving.wh_mi %}{{ driving.wh_mi|num(0) }} Wh/mi{% endif %}</div></div>
+  <div class="tile"><div class="v">{% if driving.eff %}{{ driving.eff|num(1) }}%{% else %}—{% endif %}</div><div class="l">Efficiency</div><div class="s">{% if driving.temp_f %}avg outside {{ driving.temp_f|num(0) }}°F{% endif %}</div></div>
+  <div class="tile"><div class="v">${{ driving.cost|num(0) }}</div><div class="l">Est. driving cost</div><div class="s">at ${{ RATE }}/kWh home rate</div></div>
+  <div class="tile"><div class="v">{{ tot_charges }}</div><div class="l">Charges</div><div class="s">{{ tot_kwh_chg|num(0) }} kWh added</div></div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 320px;gap:16px" class="ygrid">
+<div class="card" style="margin:0">
+  <h3 style="margin-top:0">Distance by month</h3>
+  <div class="chartbox"><svg id="mChart" height="230" style="width:100%"></svg><div class="charttip" id="mTip"></div></div>
+</div>
+<div class="card" style="margin:0">
+  <h3 style="margin-top:0">Charging by type</h3>
+  {% if donut %}
+  <div style="display:flex;gap:16px;align-items:center">
+    <svg width="150" height="150" viewBox="0 0 150 150">
+      {% set C = 376.99 %}
+      {% for d in donut %}
+      <circle cx="75" cy="75" r="60" fill="none" stroke-width="22"
+        stroke="{{ {'Home':'#2e7d46','Supercharging':'#d64545','Travel':'#4d9de0'}[d.kind] }}"
+        stroke-dasharray="{{ (d.frac * C)|round(2) }} {{ C }}"
+        stroke-dashoffset="{{ (-d.off * C)|round(2) }}" transform="rotate(-90 75 75)"/>
+      {% endfor %}
+    </svg>
+    <div>
+      {% for d in donut %}
+      <div style="margin-bottom:8px"><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:{{ {'Home':'#2e7d46','Supercharging':'#d64545','Travel':'#4d9de0'}[d.kind] }}"></span>
+      <b>{{ d.kind }}</b><br><span class="muted">{{ d.kwh|num(0) }} kWh · {{ (d.frac*100)|num(0) }}% · {{ d.n }} charges</span></div>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}<p class="muted">No charges this year.</p>{% endif %}
+</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px" class="mgrid">
+  {% for c in cards %}
+  <a href="/calendar?month={{ '%04d-%02d' % (y, c.mo) }}" class="card" style="text-decoration:none;color:inherit;display:block;margin:0">
+    <div style="font-weight:700;font-size:16px">{{ c.name }}</div>
+    <div style="font-size:22px;font-weight:800;margin:4px 0">{{ c.miles|num(0) }} mi</div>
+    <div class="muted" style="font-size:12.5px">{{ c.drives }} drives · {{ c.charges }} charges</div>
+    <div style="height:6px;background:var(--border);border-radius:3px;margin-top:8px"><div style="height:6px;width:{{ c.bar }}%;background:#4d9de0;border-radius:3px"></div></div>
+  </a>
+  {% endfor %}
+</div>
+
+{% if lines %}
+<div class="card">
+  <h3 style="margin-top:0">Drives this year</h3>
+  <div id="map" style="height:440px;border-radius:10px"></div>
+</div>
+{% endif %}
+<style>@media (max-width: 900px){ .ygrid{ grid-template-columns:1fr !important; } .mgrid{ grid-template-columns:repeat(2,1fr) !important; } }</style>
+{% include "_charts.html" %}
+<script>
+const BANDS = {{ bands|tojson }};
+const maxMi = Math.max(1, ...BANDS.map(b => b.miles));
+buildChart(document.getElementById('mChart'), document.getElementById('mTip'), {
+  xs: [-0.5, BANDS.length - 0.5], yDomain: [0, maxMi * 1.15], indexPts: BANDS.map((b, i) => [i, i]), xAll: true,
+  xFmt: v => BANDS[Math.round(v)] ? BANDS[Math.round(v)].label : '', yFmt: v => v >= 1000 ? (v/1000).toFixed(1).replace(/\.0$/, '') + 'k mi' : v.toFixed(0) + ' mi',
+  series: [{ color: '#4d9de0', bars: true, pts: BANDS.map((b, i) => [i, b.miles]) }],
+  tip: i => { const b = BANDS[i]; return b ? `<b>${b.label} {{ y }}</b><br>${b.miles} miles · ${b.n} drives` : ''; }
+});
+</script>
+{% if lines %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const LINES = {{ lines|tojson }};
+const map = L.map('map');
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
+const all = [];
+LINES.forEach(l => { L.polyline(l, { color: '#2e7d46', weight: 2, opacity: .5 }).addTo(map); l.forEach(p => all.push(p)); });
+if (all.length) map.fitBounds(all);
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,15 @@
+<table>
+<tr><th>Date</th><th>From → To</th><th>Duration</th><th>Battery</th><th>Distance</th><th>Energy</th><th>Elevation / Speed</th><th>Temp</th></tr>
+{% for d in drives %}
+<tr>
+ <td><a href="{{ url_for('drive_detail', did=d.id) }}">{{ d.start_local|dt }}</a></td>
+ <td>{{ d.from }}<br><span class="muted">→ {{ d.to }}</span></td>
+ <td>{{ d.duration_min }} min<br><span class="muted">{{ d.start_local|tm }} – {{ d.end_local|tm }}</span></td>
+ <td>{{ d.soc_used }}% used<br><span class="muted">{{ d.soc_start }}% → {{ d.soc_end }}%</span></td>
+ <td>{{ d.miles|num(2) }} mi<br><span class="muted">{{ d.rated_mi|num(2) }} rated mi<br>Odo {{ d.odo_start|num(1) }} – {{ d.odo_end|num(1) }}</span></td>
+ <td>{{ d.kwh|num(2) }} kWh<br><span class="muted">{{ d.wh_mi|num }} Wh/mi<br>{{ d.eff_pct|pct }} Efficiency</span></td>
+ <td>{{ d.elev_ft|sgn }} ft<br><span class="muted">Avg {{ d.mph_avg|num }} mph · Max {{ d.mph_max|num }} mph</span></td>
+ <td>Out {{ d.outside_temp_avg|tempf }} · In {{ d.inside_temp_avg|tempf }}<br><span class="muted">{% if d.fan_avg %}Fan {{ d.fan_avg|num(1) }}{% endif %}{% if d.tpms_avg %} · Tires {{ d.tpms_avg|num(1) }} psi{% endif %}</span></td>
+</tr>
+{% endfor %}
+</table>

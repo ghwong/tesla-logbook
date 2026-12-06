@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block head %}<style>
+ .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin:12px 0}
+ .rcard{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+ .rcard .ic{font-size:19px}
+ .rcard .lb{font-size:12.5px;color:var(--muted);margin-top:4px}
+ .rcard .vl{font-size:24px;font-weight:700;color:var(--text)}
+ .rcard .sb{font-size:12.5px;color:var(--muted);margin:3px 0 6px}
+</style>{% endblock %}
+{% block body %}
+<h1>🏆 {{ title }}</h1>
+<div class="cards">
+{% for c in cards %}
+ <div class="rcard"><span class="ic">{{ c.icon }}</span><div class="lb">{{ c.label }}</div>
+ <div class="vl">{{ c.value }}</div><div class="sb">{{ c.sub }}</div>
+ <a href="{{ c.link }}">{{ c.link_text }} →</a></div>
+{% endfor %}
+</div>
+{% for heading, cols, rows in sections %}
+<h2>{{ heading }}</h2>
+<table><tr>{% for col in cols %}<th>{{ col }}</th>{% endfor %}</tr>
+{% for row in rows %}<tr>{% for cell in row %}<td>{{ cell|safe }}</td>{% endfor %}</tr>{% endfor %}
+</table>
+{% endfor %}
+{% if note %}<p class="muted">{{ note|safe }}</p>{% endif %}
+{% endblock %}

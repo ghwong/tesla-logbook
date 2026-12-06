@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Battery report</h1>
+{% if tiles %}
+<div class="tiles">
+  {% for v, l in tiles %}<div class="tile"><div class="v">{{ v }}</div><div class="l">{{ l }}</div></div>{% endfor %}
+</div>
+{% endif %}
+
+<div class="card">
+  <h3 style="margin-top:0">Estimated range at 100% vs odometer</h3>
+  <p class="muted" style="margin-top:0">One dot per charge that ended at 60% or higher — rated range divided by the end charge level, plotted against the odometer at that moment. This is the degradation view TeslaFi shows.</p>
+  <div class="chartbox"><svg id="odoChart" height="300" style="width:100%"></svg><div class="charttip" id="odoTip"></div></div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Estimated range at 100% by month</h3>
+  <div class="chartbox"><svg id="monChart" height="220" style="width:100%"></svg><div class="charttip" id="monTip"></div></div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px" class="ygrid">
+<div class="card" style="margin:0">
+  <h3 style="margin-top:0">Charges by end level</h3>
+  <table><tr><th>Ended at</th><th>Charges</th><th>Avg est. range</th></tr>
+  {% for l in levels %}<tr><td>{{ l.label }}</td><td>{{ l.n }}</td><td>{% if l.full %}{{ l.full|num(1) }} mi{% else %}—{% endif %}</td></tr>{% endfor %}
+  </table>
+</div>
+<div class="card" style="margin:0">
+  <h3 style="margin-top:0">By month</h3>
+  <table><tr><th>Month</th><th>Est. range</th><th>Charges sampled</th></tr>
+  {% for r in table %}<tr><td>{{ r[0] }}</td><td>{{ r[1] }}</td><td>{{ r[2] }}</td></tr>{% endfor %}
+  </table>
+</div>
+</div>
+<style>@media (max-width: 900px){ .ygrid{ grid-template-columns:1fr !important; } }</style>
+{% include "_charts.html" %}
+<script>
+const SPTS = {{ spts|tojson }};
+if (SPTS.length) {
+  buildChart(document.getElementById('odoChart'), document.getElementById('odoTip'), {
+    xs: [SPTS[0][0], SPTS[SPTS.length - 1][0]], yDomain: autoDomain(SPTS.map(p => p[1])),
+    series: [{ color: '#2e9e5b', pts: SPTS }],
+    xFmt: v => Math.round(v).toLocaleString() + ' mi', yFmt: v => v.toFixed(0),
+    indexPts: SPTS.map((p, i) => [p[0], i]),
+    tip: i => { const p = SPTS[i]; return p ? `<b>${Math.round(p[0]).toLocaleString()} mi</b><br>Est. range ${p[1].toFixed(1)} mi` : ''; }
+  });
+}
+const MPTS = {{ mpts|tojson }}; const MLAB = {{ mlabels|tojson }};
+if (MPTS.length) {
+  buildChart(document.getElementById('monChart'), document.getElementById('monTip'), {
+    xs: [-0.5, MPTS.length - 0.5], yDomain: autoDomain(MPTS.map(p => p[1])), xAll: true, indexPts: MPTS.map((p, i) => [p[0], i]),
+    series: [{ color: '#7a4fd0', pts: MPTS }],
+    xFmt: v => MLAB[Math.round(v)] || '', yFmt: v => v.toFixed(0),
+    tip: i => { const p = MPTS[i]; return p ? `<b>${MLAB[i]}</b><br>${p[1].toFixed(1)} mi` : ''; }
+  });
+}
+</script>
+{% endblock %}

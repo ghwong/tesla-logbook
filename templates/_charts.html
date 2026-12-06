@@ -1,0 +1,93 @@
+<style>
+ .chartbox{position:relative}
+ .charttip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border);border-radius:8px;
+   box-shadow:0 4px 14px rgba(0,0,0,.18);padding:7px 10px;font-size:12px;display:none;z-index:5;white-space:nowrap;color:var(--text)}
+ .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:6px}
+ .legend b{width:18px;height:3px;display:inline-block;vertical-align:middle;margin-right:5px;border-radius:2px}
+</style>
+<script>
+function fmtClock(t){ const d = new Date(t*1000); let h = d.getHours(), m = d.getMinutes();
+  const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return h + ':' + String(m).padStart(2,'0') + ' ' + ap; }
+function fmtDate(t){ const d = new Date(t*1000); return d.toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: '2-digit', timeZone: 'UTC'}); }
+function buildChart(svg, tip, opts){
+  // opts: {xs:[x0,x1], yDomain:[a,b], y2Domain:[a,b]|null, series:[{color,pts:[[x,y]..],axis:1|2}],
+  //        indexPts:[[x, idx]..], xFmt, yFmt, y2Fmt, fill, tip(idx)->html}
+  const W = () => svg.clientWidth || 900, H = parseInt(svg.getAttribute('height'));
+  let cursorX = null;
+  if (svg._teardown) { try { svg._teardown(); } catch(e){} }
+  function draw(){
+    const w = W(), h = H, has2 = !!opts.y2Domain;
+    const L0 = 42, R = has2 ? 42 : 10, T = 8, B = opts.xAll ? 46 : 22, iw = w - L0 - R, ih = h - T - B;
+    const xs = opts.xs, ys = opts.yDomain, ys2 = opts.y2Domain;
+    const X = v => L0 + (v - xs[0]) / ((xs[1] - xs[0]) || 1) * iw;
+    const Y = v => T + ih - (v - ys[0]) / (ys[1] - ys[0]) * ih;
+    const Y2 = ys2 ? (v => T + ih - (v - ys2[0]) / (ys2[1] - ys2[0]) * ih) : Y;
+    let s = '';
+    for (let i = 0; i <= 4; i++){
+      const v = ys[0] + (ys[1] - ys[0]) * i / 4, y = Y(v);
+      s += `<line x1="${L0}" y1="${y}" x2="${w-R}" y2="${y}" stroke="var(--border)" stroke-width="1"/>` +
+           `<text x="${L0-5}" y="${y+3}" font-size="10" fill="var(--muted)" text-anchor="end">${opts.yFmt(v)}</text>`;
+      if (ys2){ const v2 = ys2[0] + (ys2[1] - ys2[0]) * i / 4;
+        s += `<text x="${w-R+5}" y="${y+3}" font-size="10" fill="var(--muted)">${opts.y2Fmt(v2)}</text>`; }
+    }
+    if (opts.xAll) {
+      for (const q of opts.indexPts) {
+        const x = X(q[0]);
+        s += `<text x="${x}" y="${h-28}" font-size="10" fill="var(--muted)" text-anchor="end" transform="rotate(-32 ${x} ${h-28})">${opts.xFmt(q[0])}</text>`;
+      }
+    } else {
+    for (let i = 0; i <= 4; i++){
+      const v = xs[0] + (xs[1] - xs[0]) * i / 4, x = X(v);
+      s += `<text x="${x}" y="${h-6}" font-size="10" fill="var(--muted)" text-anchor="middle">${opts.xFmt(v)}</text>`;
+    }
+    }
+    if (opts.fill){
+      const p = opts.series[0].pts;
+      if (p.length) s += `<polygon fill="${opts.series[0].color}" opacity="0.16" points="${L0},${Y(ys[0])} ` +
+        p.map(q => `${X(q[0])},${Y(q[1])}`).join(' ') + ` ${X(p[p.length-1][0])},${Y(ys[0])}"/>`;
+    }
+    for (const sr of opts.series){
+      const YY = sr.axis === 2 ? Y2 : Y;
+      if (sr.bars) {
+        let step = iw / 10; if (sr.pts.length > 1) { const ds = []; for (let i2 = 1; i2 < sr.pts.length; i2++) { const dd = Math.abs(X(sr.pts[i2][0]) - X(sr.pts[i2 - 1][0])); if (dd > 0) ds.push(dd); } if (ds.length) step = Math.min(...ds); }
+        const bw = step * 0.62, base = YY((sr.axis === 2 ? ys2 : ys)[0]);
+        for (const q of sr.pts) s += `<rect x="${X(q[0]) - bw/2}" y="${YY(q[1])}" width="${bw}" height="${Math.max(0, base - YY(q[1]))}" fill="${sr.color}"/>`;
+        continue;
+      }
+      if (sr.pts.length > 1) s += `<polyline fill="none" stroke="${sr.color}" stroke-width="1.8"${sr.dash ? ' stroke-dasharray="6 4"' : ''} points="${sr.pts.map(q => `${X(q[0])},${YY(q[1])}`).join(' ')}"/>`;
+      if (sr.labels) for (const q of sr.pts) {
+        s += `<circle cx="${X(q[0])}" cy="${YY(q[1])}" r="2.6" fill="${sr.color}"/>` +
+             `<text x="${X(q[0])}" y="${YY(q[1]) - 7}" font-size="10.5" font-weight="600" fill="var(--text)" text-anchor="middle">${q[1].toFixed(sr.dec ?? 1)}${sr.unit || ''}</text>`;
+      }
+    }
+    if (cursorX !== null && cursorX >= xs[0] && cursorX <= xs[1])
+      s += `<line x1="${X(cursorX)}" y1="${T}" x2="${X(cursorX)}" y2="${T+ih}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 3"/>`;
+    svg.innerHTML = s;
+    svg._X = X; svg._geom = {L0, R, T, B, iw, ih};
+  }
+  draw();
+  window.addEventListener('resize', draw);
+  const _mm = e => {
+    const r = svg.getBoundingClientRect(), gx = (e.clientX - r.left - svg._geom.L0) / svg._geom.iw;
+    if (gx < 0 || gx > 1){ tip.style.display = 'none'; return; }
+    const xv = opts.xs[0] + gx * (opts.xs[1] - opts.xs[0]);
+    let best = null, bd = 1e18;
+    for (const q of opts.indexPts){ const dd = Math.abs(q[0] - xv); if (dd < bd){ bd = dd; best = q; } }
+    if (!best) return;
+    cursorX = best[0]; draw();
+    tip.innerHTML = opts.tip(best[1]);
+    tip.style.display = 'block';
+    tip.style.left = Math.min(svg._X(best[0]) + 12, r.width - 200) + 'px'; tip.style.top = '8px';
+  }; svg.addEventListener('mousemove', _mm);
+  const _ml = () => { tip.style.display = 'none'; cursorX = null; draw(); }; svg.addEventListener('mouseleave', _ml);
+  svg._teardown = () => { window.removeEventListener('resize', draw); svg.removeEventListener('mousemove', _mm); svg.removeEventListener('mouseleave', _ml); };
+  return { setCursor(x){ cursorX = x; draw(); }, redraw: draw };
+}
+function autoDomain(vals, floorZero){
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (hi === lo){ hi = lo + 1; }
+  const pad = (hi - lo) * 0.12; hi += pad; lo -= pad;
+  if (floorZero) lo = Math.min(0, lo);
+  return [lo, hi];
+}
+</script>

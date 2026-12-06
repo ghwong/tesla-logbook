@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block body %}
+<style>
+  .heatwrap{overflow-x:auto}
+  table.heat{border-collapse:separate;border-spacing:2px;font-size:12px;margin:0 auto}
+  table.heat td, table.heat th{padding:4px 6px;text-align:center;border-radius:3px;white-space:nowrap}
+  table.heat td.cell{font-weight:600;min-width:38px}
+  .legendchips{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:11.5px;color:var(--muted);margin-top:8px}
+  .legendchips .chip{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+</style>
+<div class="card">
+  <div class="cardhead"><h3>{{ title }}</h3>
+    <form method="get" style="display:flex;gap:6px;align-items:center">
+      <label class="muted" style="font-size:12.5px">Drives over
+        <select name="min" style="padding:3px 6px">
+          {% for v in [0,1,5,10,25] %}<option value="{{ v }}" {% if min_mi == v %}selected{% endif %}>{{ v }}</option>{% endfor %}
+        </select> miles</label>
+      <button type="submit" style="padding:4px 12px">Search</button>
+    </form>
+    <form method="get" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px">
+      <input type="hidden" name="min" value="{{ min_mi|int }}">
+      <label class="muted" style="font-size:12.5px">From <input type="date" name="from" value="{{ d_from }}"></label>
+      <label class="muted" style="font-size:12.5px">To <input type="date" name="to" value="{{ d_to }}"></label>
+      <label class="muted" style="font-size:12.5px">Compare from <input type="date" name="cfrom" value="{{ c_from }}"></label>
+      <label class="muted" style="font-size:12.5px">to <input type="date" name="cto" value="{{ c_to }}"></label>
+      <button type="submit" style="padding:4px 12px">Apply</button>
+      {% if d_from or c_from %}<a href="?min={{ min_mi|int }}" class="muted" style="font-size:12.5px">clear</a>{% endif %}
+    </form>
+  </div>
+  <div class="muted" style="font-size:12.5px">{{ total_n }} {{ 'segments' if mode == 'minute' else 'drives' }} · {{ "{:,}".format(total_mi) }} miles counted ·
+    Counting: {% if mode == 'minute' %}<b>Minute by minute</b> · <a href="?min={{ min_mi|int }}{% if d_from %}&from={{ d_from }}{% endif %}{% if d_to %}&to={{ d_to }}{% endif %}">Whole drive</a>{% else %}<b>Whole drive</b> · <a href="?min={{ min_mi|int }}&mode=minute{% if d_from %}&from={{ d_from }}{% endif %}{% if d_to %}&to={{ d_to }}{% endif %}">Minute by minute</a>{% endif %}</div>
+</div>
+
+<div class="card">
+  <div class="cardhead"><h3>{{ chart_title }}</h3>
+    <span class="muted" style="font-size:12px"><span style="color:#2f6fd0">━</span> Efficiency % &nbsp; <span style="color:#aebdd0">▬</span> Miles recorded{% if cmp_bands %} &nbsp; <span style="color:#e08a3c">┅</span> Compare period{% endif %}</span>
+  </div>
+  <div style="position:relative">
+    <svg id="effChart" height="330" style="width:100%;display:block"></svg>
+    <div id="effTip" style="display:none;position:absolute;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:6px 9px;font-size:12px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:5"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="cardhead"><h3>Wh/mi by speed and temperature</h3></div>
+  <div class="heatwrap">
+    <table class="heat">
+      <tr><th class="muted">mph \ °F</th>{% for c in heat.cols %}<th class="muted">{{ c }}°</th>{% endfor %}</tr>
+      {% for r in heat.rows %}
+      <tr><th class="muted">{{ r }}</th>
+        {% for c in heat.cols %}
+          {% set cell = heat.cells.get(r ~ "," ~ c) %}
+          {% if cell %}<td class="cell" style="background:{{ cell.bg }};color:{{ cell.fg }}" title="{{ cell.n }} drives · {{ cell.miles }} mi">{{ cell.wh }}</td>
+          {% else %}<td></td>{% endif %}
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% if avg_wh %}<div style="text-align:center;margin-top:10px;font-size:13px">Your average <b>{{ avg_wh }} Wh/mi</b></div>{% endif %}
+  <div class="legendchips">
+    <span><span class="chip" style="background:#2e9e4f"></span>20%+ less</span>
+    <span><span class="chip" style="background:#63b96f"></span>5–20% less</span>
+    <span><span class="chip" style="background:#d9edda"></span>Within 5%</span>
+    <span><span class="chip" style="background:#e8cf8f"></span>5–25% more</span>
+    <span><span class="chip" style="background:#dd9250"></span>25–50% more</span>
+    <span><span class="chip" style="background:#b8443c"></span>50–100% more</span>
+    <span><span class="chip" style="background:#7d3c98"></span>Double+</span>
+  </div>
+  <p class="muted" style="font-size:12.5px;margin:10px 0 0">How drives are counted — whole drive: each drive counts once, at its average
+  {% if kind == 'speed' %}speed{% else %}outside temperature{% endif %} (TeslaFi's default method). The heatmap places each drive in one cell by its
+  average speed and average outside temperature; the cell value is the miles-weighted Wh/mi of the drives in it. Hover a cell for its drive count.
+  Figures cover your current car only (Nov 2024 onward); TeslaFi's pages also include your previous Model Y back to 2022, which is why its
+  all-time average (263 Wh/mi) differs.</p>
+</div>
+
+{% include "_charts.html" %}
+<script>
+const BANDS = {{ bands|tojson }};
+const CMP = {{ cmp_bands|tojson }};
+if (BANDS.length) {
+const effPts = [], miPts = [], idx = [];
+BANDS.forEach((b, i) => { idx.push([i, i]); if (b.eff !== null) effPts.push([i, b.eff]); if (b.miles > 0) miPts.push([i, b.miles]); });
+const maxMi = Math.max(...miPts.map(p => p[1]), 1);
+buildChart(document.getElementById('effChart'), document.getElementById('effTip'), {
+  xs: [-0.5, BANDS.length - 0.5], xAll: true, indexPts: idx,
+  yDomain: autoDomain(effPts.map(p => p[1])), y2Domain: [0, maxMi * 1.15],
+  xFmt: i => BANDS[Math.round(i)] ? BANDS[Math.round(i)].label : '',
+  yFmt: v => v.toFixed(0) + '%', y2Fmt: v => v >= 1000 ? (v/1000).toFixed(1) + 'k' : v.toFixed(0),
+  series: [
+    { bars: true, axis: 2, color: 'rgba(140,160,190,0.5)', pts: miPts },
+    { color: '#2f6fd0', labels: true, dec: 1, unit: '%', pts: effPts }
+    {% if cmp_bands %}, { color: '#e08a3c', dash: true, pts: CMP.map((v, i) => [i, v]).filter(p => p[1] !== null) }{% endif %}
+  ],
+  tip: i => { const b = BANDS[i]; if (!b) return '';
+    return b.n ? `<b>${b.label}</b><br>Efficiency: ${b.eff}%<br>${b.miles.toLocaleString()} miles · ${b.n} drives<br>${b.wh_mi} Wh/mi`
+               : `<b>${b.label}</b><br>No drives`; }
+});
+} else {
+  document.getElementById('effChart').outerHTML = '<p class="muted">No drives over the selected minimum yet.</p>';
+}
+</script>
+{% endblock %}

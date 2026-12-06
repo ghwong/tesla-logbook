@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block body %}
+<h1>Software updates</h1>
+<table>
+<tr><th>Version</th><th>Recorded</th><th></th></tr>
+{% for u in ups %}
+<tr>
+ <td>{{ u.version }}</td>
+ <td>{{ u.installed|dtonly }}</td>
+ <td><a href="https://www.notateslaapp.com/software-updates/version/{{ u.version }}/release-notes" target="_blank">Release notes ↗</a></td>
+</tr>
+{% endfor %}
+</table>
+<p class="muted">TeslaMate only records updates from when it started logging (Dec 2026), so earlier versions aren't listed — the TeslaFi import didn't include update history. Every future update will appear here with its release notes link.</p>
+{% endblock %}

@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block body %}
+<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+  <h1 style="margin:0">{{ first.strftime('%B %Y') }}</h1>
+  <a class="btn" href="/calendar?month={{ prev.strftime('%Y-%m') }}">‹ {{ prev.strftime('%b %Y') }}</a>
+  <a class="btn" href="/calendar?month={{ nxt.strftime('%Y-%m') }}">{{ nxt.strftime('%b %Y') }} ›</a>
+  <form method="get" action="/calendar" style="margin-left:auto">
+    <select name="month" onchange="this.form.submit()">
+      {% for (yy, mm) in months|reverse %}<option value="{{ '%04d-%02d' % (yy, mm) }}" {% if '%04d-%02d' % (yy, mm) == ym %}selected{% endif %}>{{ ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mm-1] }} {{ yy }}</option>{% endfor %}
+    </select>
+  </form>
+  <a href="/calendar/year?year={{ first.year }}">Year view →</a>
+</div>
+
+<div class="tiles">
+  <div class="tile"><div class="v">{{ tot.drives }}</div><div class="l">Drives</div></div>
+  <div class="tile"><div class="v">{{ tot.miles|num(0) }}</div><div class="l">Miles driven</div></div>
+  <div class="tile"><div class="v">{{ tot.charges }}</div><div class="l">Charges</div></div>
+  <div class="tile"><div class="v">{{ tot.kwh|num(1) }}</div><div class="l">kWh charged</div></div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Distance by day</h3>
+  <div class="chartbox"><svg id="distChart" height="220" style="width:100%"></svg><div class="charttip" id="distTip"></div></div>
+</div>
+
+<div class="card">
+  <table class="cal">
+    <tr>{% for wd in ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] %}<th>{{ wd }}</th>{% endfor %}</tr>
+    {% for wk in weeks %}<tr>
+      {% for c in wk %}<td class="{% if not c.in_month %}dim{% endif %}{% if c.today %} today{% endif %}">
+        {% if c.in_month %}<div class="dn"><a href="/day?date={{ c.d.isoformat() }}">{{ c.d.day }}</a></div>
+        {% if c.miles %}<div class="cm">{{ c.miles|num(0) }} mi</div>{% endif %}
+        {% if c.drives or c.charges %}<div class="cs">🚗 {{ c.drives }} · ⚡ {{ c.charges }}{% if c.kwh %} · {{ c.kwh|num(0) }} kWh{% endif %}</div>{% endif %}
+        {% else %}<div class="dn muted">{{ c.d.day }}</div>{% endif %}
+      </td>{% endfor %}
+    </tr>{% endfor %}
+  </table>
+</div>
+
+{% if soc_pts %}
+<div class="card">
+  <h3 style="margin-top:0">Average battery level by day</h3>
+  <div class="chartbox"><svg id="socChart" height="180" style="width:100%"></svg><div class="charttip" id="socTip"></div></div>
+</div>
+{% endif %}
+
+{% if lines %}
+<div class="card">
+  <h3 style="margin-top:0">Drives this month</h3>
+  <div id="map" style="height:420px;border-radius:10px"></div>
+</div>
+{% endif %}
+
+<style>
+  table.cal { width:100%; border-collapse:separate; border-spacing:5px; }
+  table.cal th { text-align:center; color:var(--muted); font-weight:600; padding:2px; border-bottom:none; text-transform:none; letter-spacing:0; font-size:13px; }
+  table.cal td { background:var(--surface2); border:none; border-radius:8px; padding:7px 9px; vertical-align:top; width:14.28%; height:82px; }
+  table.cal tr:hover td { background:var(--surface2); }
+  table.cal td.dim { opacity:.38; }
+  table.cal td.today { border-color:var(--link); box-shadow:0 0 0 1px var(--link) inset; }
+  table.cal .dn { text-align:right; font-weight:700; font-size:14.5px; }
+  table.cal .cm { font-size:16.5px; font-weight:700; margin-top:3px; }
+  table.cal .cs { font-size:11.5px; color:var(--muted); margin-top:1px; }
+</style>
+{% include "_charts.html" %}
+<script>
+const BANDS = {{ dist_bands|tojson }};
+const maxMi = Math.max(1, ...BANDS.map(b => b.miles));
+buildChart(document.getElementById('distChart'), document.getElementById('distTip'), {
+  xs: [-0.5, BANDS.length - 0.5], yDomain: [0, maxMi * 1.15], indexPts: BANDS.map((b, i) => [i, i]), xAll: true,
+  xFmt: v => BANDS[Math.round(v)] ? BANDS[Math.round(v)].label : '', yFmt: v => v.toFixed(0) + ' mi',
+  series: [{ color: '#4d9de0', bars: true, pts: BANDS.map((b, i) => [i, b.miles]) }],
+  tip: i => { const b = BANDS[i]; return b ? `<b>{{ first.strftime('%B') }} ${b.label}</b><br>${b.miles} miles · ${b.n} drives` : ''; }
+});
+{% if soc_pts %}
+const SOC = {{ soc_pts|tojson }};
+buildChart(document.getElementById('socChart'), document.getElementById('socTip'), {
+  xs: [SOC[0][0], SOC[SOC.length - 1][0]], yDomain: [0, 100],
+  series: [{ color: '#7a4fd0', pts: SOC }], xFmt: fmtDate, yFmt: v => v.toFixed(0) + '%',
+  indexPts: SOC.map((p, i) => [p[0], i]),
+  tip: i => { const p = SOC[i]; return p ? `<b>${fmtDate(p[0])}</b><br>Avg battery ${p[1].toFixed(0)}%` : ''; }
+});
+{% endif %}
+</script>
+{% if lines %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const LINES = {{ lines|tojson }};
+const map = L.map('map');
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
+const all = [];
+LINES.forEach(l => { L.polyline(l, { color: '#2e7d46', weight: 2, opacity: .55 }).addTo(map); l.forEach(p => all.push(p)); });
+if (all.length) map.fitBounds(all);
+</script>
+{% endif %}
+{% endblock %}

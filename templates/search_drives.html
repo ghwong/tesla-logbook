@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{% if hidden_page %}Hidden drives{% else %}Drive search &amp; download{% endif %}</h1>
+{% if not hidden_page %}
+<form method="get" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+ <label>From <input type="date" name="from" value="{{ args.get('from','') }}"></label>
+ <label>To <input type="date" name="to" value="{{ args.get('to','') }}"></label>
+ <label>Min miles <input type="number" step="0.1" min="0" name="min_miles" value="{{ args.get('min_miles','') }}" style="width:90px"></label>
+ <label>Place contains <input type="text" name="q" value="{{ args.get('q','') }}" placeholder="e.g. Seattle"></label>
+ <button type="submit">Search</button>
+ {% if searched %}<a href="{{ url_for('drives_search_csv', **args) }}" style="align-self:center">⬇ Download CSV</a>{% endif %}
+</form>
+{% endif %}
+{% if searched %}
+<p class="muted">{{ rows|length }} drive(s) found{% if rows|length >= 200 %} (showing first 200 — CSV has up to 5,000){% endif %}.</p>
+{% set drives = rows %}{% include "_drives_table.html" %}
+{% elif not hidden_page %}<p class="muted">Set filters and search. Leave everything blank to list the most recent drives.</p>{% endif %}
+{% endblock %}

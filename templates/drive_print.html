@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block head %}<style>
+ @media print { header, .noprint { display:none } body { background:#fff } }
+ .pgrid{display:flex;gap:18px;flex-wrap:wrap}
+ .pgrid .cell .v{font-size:17px;font-weight:600;color:var(--text)}
+ .pgrid .cell .l{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+</style>{% endblock %}
+{% block body %}
+<h1>Driveprint — {{ d.start_local.strftime('%a %b %d, %Y') }}</h1>
+<p><a href="{{ url_for('drive_detail', did=d.id) }}">← Back to drive</a> · <button class="noprint" onclick="window.print()">Print / save PDF</button></p>
+<div class="card">
+ <div style="margin-bottom:12px">{{ d.thumb|safe }}</div>
+ <div class="pgrid">
+  <div class="cell"><div class="v">{{ d.from }}</div><div class="l">From</div></div>
+  <div class="cell"><div class="v">{{ d.to }}</div><div class="l">To</div></div>
+  <div class="cell"><div class="v">{{ d.start_local|tm }} – {{ d.end_local|tm }}</div><div class="l">{{ d.duration_min }} minutes</div></div>
+  <div class="cell"><div class="v">{{ d.miles|num(2) }} mi</div><div class="l">{{ d.rated_mi|num(2) }} rated mi</div></div>
+  <div class="cell"><div class="v">{{ d.socf_used|num(2) }}%</div><div class="l">Battery {{ d.socf_start|num(1) }}% → {{ d.socf_end|num(1) }}%</div></div>
+  <div class="cell"><div class="v">{{ d.kwh|num(2) }} kWh</div><div class="l">{{ d.wh_mi|num }} Wh/mi · {{ d.eff_pct|pct }} eff</div></div>
+  <div class="cell"><div class="v">{{ d.cost_est|money }}</div><div class="l">{{ d.mpge|num(1) }} MPGe · at ${{ RATE }}/kWh</div></div>
+  <div class="cell"><div class="v">{{ d.mph_avg|num }} mph avg</div><div class="l">Max {{ d.mph_max|num }} mph</div></div>
+  <div class="cell"><div class="v">{{ d.outside_temp_avg|tempf }} out</div><div class="l">{{ d.inside_temp_avg|tempf }} in{% if d.tpms_avg %} · {{ d.tpms_avg|num(1) }} psi tires{% endif %}</div></div>
+  <div class="cell"><div class="v">{{ d.odo_end|num(1) }}</div><div class="l">Odometer (mi)</div></div>
+ </div>
+ {% if d.elev_strip %}<div style="margin-top:12px">{{ d.elev_strip|safe }}
+ <div class="muted" style="font-size:12.5px">Elevation · Gain {{ d.gain_ft|num }} ft / Loss −{{ d.loss_ft|num }} ft / Total {{ d.elev_ft|sgn }} ft</div></div>{% endif %}
+</div>
+<p class="muted">Tesla Logbook · generated from TeslaMate data · battery % is fractional (rated-range based), cost at ${{ RATE }}/kWh.</p>
+{% endblock %}

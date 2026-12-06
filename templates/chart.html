@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ title }}</h1>
+{% if tiles %}<div class="tiles">{% for v, l in tiles %}<div class="tile"><div class="v">{{ v }}</div><div class="l">{{ l }}</div></div>{% endfor %}</div>{% endif %}
+{% if chart_data %}
+<div class="card">
+ <div class="chartbox">
+  <svg id="mainChart" width="100%" height="280" style="display:block"></svg>
+  <div class="charttip" id="mainTip"></div>
+ </div>
+ <div class="legend">{% for s in chart_data.series %}<span><b style="background:{{ s.color }}"></b>{{ s.name }}</span>{% endfor %}</div>
+</div>
+{% include "_charts.html" %}
+<script>
+const CD = {{ chart_data|tojson }};
+(function(){
+  const all = CD.series.flatMap(s => s.pts);
+  if (!all.length) return;
+  const xs = [Math.min(...all.map(p => p[0])), Math.max(...all.map(p => p[0]))];
+  if (xs[0] === xs[1]) xs[1] = xs[0] + 1;
+  const idx = CD.series[0].pts.map((p, i) => [p[0], i]);
+  const xFmt = CD.xKind === 'cat' ? (v => CD.xLabels[Math.round(v)] || '') : (CD.xKind === 'date' ? fmtDate : fmtClock);
+  const xHead = CD.xKind === 'cat' ? (i => CD.xLabels[i]) : (CD.xKind === 'date' ? (i => fmtDate(CD.series[0].pts[i][0])) : (i => fmtClock(CD.series[0].pts[i][0])));
+  buildChart(document.getElementById('mainChart'), document.getElementById('mainTip'), {
+    xs, yDomain: autoDomain(all.map(p => p[1]), false), fill: CD.fill,
+    series: CD.series.map(s => ({color: s.color, pts: s.pts})),
+    indexPts: idx, yFmt: v => v.toLocaleString('en-US', {maximumFractionDigits: 1}), xFmt,
+    tip: i => `<b>${xHead(i)}</b><br>` + CD.series.map(s => {
+      const p = s.pts[i]; return p ? `${s.name}: <b>${p[1].toLocaleString('en-US', {minimumFractionDigits: s.dec, maximumFractionDigits: s.dec})}${s.unit}</b>` : '';
+    }).filter(Boolean).join('<br>'),
+  });
+})();
+</script>
+{% elif chart %}{{ chart|safe }}{% else %}<p class="muted">Not enough data yet for this graph.</p>{% endif %}
+{% if sections %}{% for heading, cols, rows in sections %}
+<h2>{{ heading }}</h2>
+<table><tr>{% for c in cols %}<th>{{ c }}</th>{% endfor %}</tr>
+{% for row in rows %}<tr>{% for cell in row %}<td>{{ cell|safe }}</td>{% endfor %}</tr>{% endfor %}
+</table>{% endfor %}{% endif %}
+{% if note %}<p class="muted">{{ note|safe }}</p>{% endif %}
+{% endblock %}

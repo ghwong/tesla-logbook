@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ title }}</h1>
+{% if tiles %}<div class="tiles">{% for v, l in tiles %}<div class="tile"><div class="v">{{ v }}</div><div class="l">{{ l }}</div></div>{% endfor %}</div>{% endif %}
+{% for heading, cols, rows in sections %}
+<h2>{{ heading }}</h2>
+<table><tr>{% for c in cols %}<th>{{ c }}</th>{% endfor %}</tr>
+{% for row in rows %}<tr>{% for cell in row %}<td>{{ cell|safe }}</td>{% endfor %}</tr>{% endfor %}
+</table>
+{% if not rows %}<p class="muted">Nothing here yet.</p>{% endif %}
+{% endfor %}
+{% if note %}<p class="muted">{{ note|safe }}</p>{% endif %}
+{% endblock %}

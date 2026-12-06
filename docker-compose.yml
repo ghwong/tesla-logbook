@@ -1,0 +1,24 @@
+services:
+  teslamate-logbook:
+    build: .
+    container_name: teslamate-logbook
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - DATA_DIR=/data
+    volumes:
+      - ./data:/data
+    ports:
+      - "4001:5000"
+    networks:
+      - teslamate_default
+
+# The Logbook rides on top of your existing TeslaMate stack: it joins
+# TeslaMate's Docker network so it can reach the TeslaMate database.
+# The network name is "<project>_default" for your TeslaMate compose
+# project — if your TeslaMate folder/project is named something else,
+# adjust the network name below to match.
+networks:
+  teslamate_default:
+    external: true

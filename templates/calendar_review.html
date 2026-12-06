@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block body %}
+<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+  <h1 style="margin:0">{{ y }} in Review</h1>
+  <form method="get" action="/calendar/review">
+    <select name="year" onchange="this.form.submit()">{% for yy in years|reverse %}<option value="{{ yy }}" {% if yy == y %}selected{% endif %}>{{ yy }}</option>{% endfor %}</select>
+  </form>
+  <a href="/calendar/year?year={{ y }}" style="margin-left:auto">‹ Year view</a>
+</div>
+
+<div class="tiles">
+  <div class="tile"><div class="v">{{ miles|num(0) }}</div><div class="l">Miles driven</div></div>
+  <div class="tile"><div class="v">{{ drives_n }}</div><div class="l">Drives</div></div>
+  <div class="tile"><div class="v">{{ chg_n }}</div><div class="l">Charges</div><div class="s">{{ chg_kwh|num(0) }} kWh added</div></div>
+  <div class="tile"><div class="v">{{ best_month[1] }}</div><div class="l">Biggest month</div><div class="s">{{ best_month[0]|num(0) }} miles</div></div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">Distance by month</h3>
+  <div class="chartbox"><svg id="mChart" height="220" style="width:100%"></svg><div class="charttip" id="mTip"></div></div>
+</div>
+
+<h2>Ones to remember</h2>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px" class="rgrid">
+  {% if longest %}<div class="card" style="margin:0"><div class="muted">🚗 Longest drive</div>
+    <div style="font-size:21px;font-weight:800">{{ longest.miles|num(1) }} mi</div>
+    <div class="muted">{{ longest.start_local.strftime('%b %d, %Y') }} · {{ longest.from }} → {{ longest.to }}</div>
+    <a href="/drive/{{ longest.id }}">Show drive →</a></div>{% endif %}
+  {% if busiest %}<div class="card" style="margin:0"><div class="muted">📅 Busiest day</div>
+    <div style="font-size:21px;font-weight:800">{{ busiest.miles|num(0) }} mi</div>
+    <div class="muted">{{ busiest.d.strftime('%b %d, %Y') }} · {{ busiest.n }} drives</div>
+    <a href="/day?date={{ busiest.d.isoformat() }}">Show day →</a></div>{% endif %}
+  {% if fastest %}<div class="card" style="margin:0"><div class="muted">💨 Top speed</div>
+    <div style="font-size:21px;font-weight:800">{{ fastest.mph_max|num(0) }} mph</div>
+    <div class="muted">{{ fastest.start_local.strftime('%b %d, %Y') }} · {{ fastest.from }} → {{ fastest.to }}</div>
+    <a href="/drive/{{ fastest.id }}">Show drive →</a></div>{% endif %}
+  {% if biggest %}<div class="card" style="margin:0"><div class="muted">🔋 Biggest charge</div>
+    <div style="font-size:21px;font-weight:800">{{ biggest.kwh_added|num(1) }} kWh</div>
+    <div class="muted">{{ biggest.start_local.strftime('%b %d, %Y') }} · {{ biggest.where }}</div>
+    <a href="/charge/{{ biggest.id }}">Show charge →</a></div>{% endif %}
+  {% if coldest %}<div class="card" style="margin:0"><div class="muted">🥶 Coldest drive</div>
+    <div style="font-size:21px;font-weight:800">{{ coldest.out_f|num(0) }}°F</div>
+    <div class="muted">{{ coldest.start_local.strftime('%b %d, %Y') }} · {{ coldest.from }} → {{ coldest.to }}</div>
+    <a href="/drive/{{ coldest.id }}">Show drive →</a></div>{% endif %}
+  {% if hottest %}<div class="card" style="margin:0"><div class="muted">🥵 Hottest drive</div>
+    <div style="font-size:21px;font-weight:800">{{ hottest.out_f|num(0) }}°F</div>
+    <div class="muted">{{ hottest.start_local.strftime('%b %d, %Y') }} · {{ hottest.from }} → {{ hottest.to }}</div>
+    <a href="/drive/{{ hottest.id }}">Show drive →</a></div>{% endif %}
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px" class="ygrid">
+<div class="card" style="margin:0">
+  <h3 style="margin-top:0">Most visited places</h3>
+  {% for p in places %}<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border)"><span>{{ p.place or '—' }}</span><b>{{ p.n }} visits</b></div>{% endfor %}
+  {% if not places %}<p class="muted">No drives this year.</p>{% endif %}
+</div>
+<div class="card" style="margin:0">
+  <h3 style="margin-top:0">Software updates</h3>
+  {% for u in ups %}<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border)"><span>{{ u.version }}</span><span class="muted">{{ u.d.strftime('%b %d, %Y') }}</span></div>{% endfor %}
+  {% if not ups %}<p class="muted">No updates recorded this year — TeslaMate only logs updates it witnesses live, and it started watching in Dec 2026.</p>{% endif %}
+</div>
+</div>
+<style>@media (max-width: 900px){ .ygrid{ grid-template-columns:1fr !important; } } @media (max-width: 1100px){ .rgrid{ grid-template-columns:repeat(2,1fr) !important; } }</style>
+{% include "_charts.html" %}
+<script>
+const BANDS = {{ bands|tojson }};
+const maxMi = Math.max(1, ...BANDS.map(b => b.miles));
+buildChart(document.getElementById('mChart'), document.getElementById('mTip'), {
+  xs: [-0.5, BANDS.length - 0.5], yDomain: [0, maxMi * 1.15], indexPts: BANDS.map((b, i) => [i, i]), xAll: true,
+  xFmt: v => BANDS[Math.round(v)] ? BANDS[Math.round(v)].label : '', yFmt: v => v >= 1000 ? (v/1000).toFixed(1).replace(/\.0$/, '') + 'k mi' : v.toFixed(0) + ' mi',
+  series: [{ color: '#4d9de0', bars: true, pts: BANDS.map((b, i) => [i, b.miles]) }],
+  tip: i => { const b = BANDS[i]; return b ? `<b>${b.label} {{ y }}</b><br>${b.miles} miles · ${b.n} drives` : ''; }
+});
+</script>
+{% endblock %}

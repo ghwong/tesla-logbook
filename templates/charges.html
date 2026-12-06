@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block body %}
+<h1>Charges</h1>
+<form method="get">
+ <select name="month" onchange="this.form.submit()">
+ {% for m in months %}<option value="{{ m.m }}" {% if m.m == month %}selected{% endif %}>{{ m.m }}</option>{% endfor %}
+ </select>
+ <span class="muted">{{ total.n }} charges ({{ total.dc_n }} DC fast) · {{ total.kwh|num }} kWh · {{ total.cost|money }} this month</span>
+</form>
+<div style="height:10px"></div>
+{% include "_charges_table.html" %}
+<div class="pager">
+ {% if page > 1 %}<a href="?month={{ month }}&page={{ page-1 }}">← Newer</a>{% endif %}
+ {% if charges|length == 100 %}<a href="?month={{ month }}&page={{ page+1 }}">Older →</a>{% endif %}
+</div>
+<p class="muted">Costs come from TeslaMate: priced by the location's per-kWh rate where one is set (e.g. Home, Work). Efficiency = kWh added ÷ kWh used, like TeslaFi — it shows where the energy used was recorded (all live-logged sessions, plus some imported ones; most imported home sessions didn't carry it). Supercharger/DC sessions show a cost only when a rate is known — real Supercharger invoice amounts are the next upgrade.</p>
+{% endblock %}

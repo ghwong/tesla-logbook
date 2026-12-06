@@ -1,0 +1,1 @@
+{"name": "Climate on", "state_topic": "teslamate/cars/1/is_climate_on", "payload_on": "true", "payload_off": "false", "device_class": "running", "device": {"identifiers": ["teslamate_car_1"], "name": "Model Y", "manufacturer": "Tesla", "model": "Model Y Long Range (74D)", "configuration_url": "http://192.168.1.209:4001"}, "unique_id": "teslamate_car1_climate_on"}

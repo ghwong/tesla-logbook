@@ -1,0 +1,14 @@
+<table>
+<tr><th>Date</th><th>Location</th><th>Duration</th><th>Battery</th><th>Energy</th><th>Voltage / Amps</th><th>Cost</th></tr>
+{% for c in charges %}
+<tr>
+ <td><a href="{{ url_for('charge_detail', cid=c.id) }}">{{ c.start_local|dt }}</a></td>
+ <td>{{ c.where }}<br>{% if c.kind == 'Supercharger' %}<span class="tag sc">Supercharger</span>{% elif c.kind == 'DC Fast' %}<span class="tag dc">DC Fast</span>{% else %}<span class="tag">AC</span>{% endif %}</td>
+ <td>{{ c.duration_min }} min<br><span class="muted">{{ c.start_local|tm }} – {{ c.end_local|tm }}</span></td>
+ <td>{{ c.soc_start }}% → {{ c.soc_end }}%</td>
+ <td>{% if c.kwh_used %}Used {{ c.kwh_used|num(2) }} kWh<br>{% endif %}Added {{ c.kwh_added|num(2) }} kWh<br><span class="muted">{{ c.eff_pct|pct }} Efficiency</span></td>
+ <td>{% if c.v_avg %}Avg {{ c.v_avg|num }} V · Max {{ c.v_max|num }} V<br><span class="muted">Avg {{ c.a_avg|num(1) }} A · Max {{ c.a_max|num }} A · Peak {{ c.kw_max|num }} kW</span>{% else %}—{% endif %}</td>
+ <td>{{ c.cost|money }}<br><span class="muted">{{ c.rated_mi_added|num(2) }} mi added<br>Odo {{ c.odo_mi|num(1) }}</span></td>
+</tr>
+{% endfor %}
+</table>

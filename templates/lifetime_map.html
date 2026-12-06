@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+ #map{height:70vh;border-radius:10px}
+ .lmstats{display:grid;grid-template-columns:repeat(6,1fr);gap:0;margin-top:12px}
+ .lmstats .c{padding:6px 14px;border-left:1px solid var(--border)}
+ .lmstats .c:first-child{border-left:none;padding-left:0}
+ .lmstats .l{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+ .lmstats .v{font-size:18px;font-weight:700}
+ @media (max-width: 1000px){ .lmstats{grid-template-columns:repeat(3,1fr)} .lmstats .c{border-left:none;padding-left:0} }
+ .lmctl{display:flex;gap:14px;align-items:end;flex-wrap:wrap}
+ .lmctl label{font-size:12px;color:var(--muted);display:block}
+ .lmctl input[type="date"]{padding:5px 8px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);font-family:inherit}
+ .tgl{display:flex;align-items:center;gap:7px;font-size:13.5px;padding-bottom:6px}
+</style>
+{% endblock %}
+{% block body %}
+<div class="card">
+ <div style="display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:12px">
+  <h3 style="margin:0">🗺️ Lifetime map</h3>
+  <form method="get" class="lmctl">
+   <div><label>From</label><input type="date" name="from" value="{{ d_from }}"></div>
+   <div><label>To</label><input type="date" name="to" value="{{ d_to }}"></div>
+   <button class="btn" type="submit" style="background:#2f6fd0;color:#fff;border-color:#2f6fd0">Apply</button>
+   <label class="tgl"><input type="checkbox" id="tglStops" checked> Charging stops</label>
+   <label class="tgl"><input type="checkbox" id="tglDests" checked> Destinations</label>
+   <label class="tgl">Path <input type="color" id="pathColor" value="#2456d6" style="width:38px;height:24px;border:1px solid var(--border);border-radius:5px;padding:0;background:none"></label>
+  </form>
+ </div>
+ <div id="map" style="margin-top:12px"></div>
+ <div class="lmstats">
+  <div class="c"><div class="l">Drives</div><div class="v">{{ stats.n|num }}</div></div>
+  <div class="c"><div class="l">Miles driven</div><div class="v">{{ stats.miles|num }}</div></div>
+  <div class="c"><div class="l">Rated miles used</div><div class="v">{{ stats.rated_mi|num }}</div></div>
+  <div class="c"><div class="l">Wh/mi</div><div class="v">{{ stats.wh_mi|num }}</div></div>
+  <div class="c"><div class="l">Efficiency</div><div class="v">{{ stats.eff|num(1) }}%</div></div>
+  <div class="c"><div class="l">kWh used</div><div class="v">{{ stats.kwh|num }}</div></div>
+  <div class="c"><div class="l">Avg speed</div><div class="v">{{ stats.avg_mph|num(1) }} mph</div></div>
+  <div class="c"><div class="l">Avg temp</div><div class="v">{{ stats.temp_f|num }}°F</div></div>
+  <div class="c"><div class="l">Drive cost</div><div class="v">{{ stats.cost|money }}</div></div>
+  <div class="c"><div class="l">Time driving</div><div class="v">{{ (stats.mins // 1440) }}d {{ (stats.mins % 1440) // 60 }}h</div></div>
+  <div class="c"><div class="l">Energy charged</div><div class="v">{{ stats.charged_kwh|num }} kWh</div></div>
+  <div class="c"><div class="l">Charging stops</div><div class="v">{{ stops|length }}</div></div>
+ </div>
+ <p class="muted" style="margin:10px 0 0">Line darkness = how often you drove that road: every drive is drawn as a faint line, so daily routes stack up dark and one-off trips stay light. 🔵 charging stop · 🔴 destination. Current car, Nov 2024 onward (TeslaFi's map also includes your totaled 2022 car, which is why its totals are bigger).</p>
+</div>
+
+<div class="card">
+ <h3 style="margin:0 0 6px">🏁 Milestones</h3>
+ {% for m in milestones %}<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13.5px">
+  <span><b>{{ m.mi|num }} miles</b> on this car</span>
+  <span class="muted">{{ m.date.strftime('%b %d, %Y') }} · <a href="{{ url_for('drive_detail', did=m.drive_id) }}">the drive →</a></span>
+ </div>{% endfor %}
+</div>
+
+<script>
+ var lines = {{ lines|tojson }};
+ var stops = {{ stops|tojson }};
+ var dests = {{ dests|tojson }};
+ var map = L.map('map', {preferCanvas: true});
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(map);
+ var pathGroup = L.layerGroup().addTo(map);
+ function drawPaths(color){
+   pathGroup.clearLayers();
+   lines.forEach(function(pts){ L.polyline(pts, {color: color, weight: 2, opacity: 0.32}).addTo(pathGroup); });
+ }
+ drawPaths(document.getElementById('pathColor').value);
+ document.getElementById('pathColor').addEventListener('input', function(){ drawPaths(this.value); });
+ var stopsGroup = L.layerGroup().addTo(map);
+ stops.forEach(function(s){
+   L.circleMarker([s.lat, s.lng], {radius: 6, color: '#fff', weight: 1.5, fillColor: s.dc ? '#2456d6' : '#5b8def', fillOpacity: 1})
+    .bindPopup('⚡ <b>' + s.where + '</b><br>' + s.when + ' · ' + s.kwh.toFixed(2) + ' kWh' + (s.dc ? ' · DC fast' : ''))
+    .addTo(stopsGroup);
+ });
+ var destsGroup = L.layerGroup().addTo(map);
+ dests.forEach(function(d){
+   L.circleMarker([d.lat, d.lng], {radius: 5, color: '#fff', weight: 1.2, fillColor: '#d64545', fillOpacity: 0.95})
+    .bindPopup('📍 <b>' + d.name + '</b><br>' + d.n + ' drives ended here')
+    .addTo(destsGroup);
+ });
+ document.getElementById('tglStops').addEventListener('change', function(){
+   if (this.checked) stopsGroup.addTo(map); else map.removeLayer(stopsGroup); });
+ document.getElementById('tglDests').addEventListener('change', function(){
+   if (this.checked) destsGroup.addTo(map); else map.removeLayer(destsGroup); });
+ var all = [];
+ lines.forEach(function(pts){ pts.forEach(function(p){ all.push(p); }); });
+ if (all.length) map.fitBounds(L.latLngBounds(all).pad(0.03)); else map.setView([45.4, -122.8], 9);
+</script>
+{% endblock %}

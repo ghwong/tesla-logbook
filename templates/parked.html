@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Parked — {{ 'Sleep' if kind == 'sleep' else 'Idle' }} sessions</h1>
+<div style="display:flex;gap:8px;margin-bottom:12px">
+  <a class="btn {% if kind == 'sleep' %}on{% endif %}" href="/parked?kind=sleep&from={{ d_from }}&to={{ d_to }}">😴 Sleep search</a>
+  <a class="btn {% if kind == 'idle' %}on{% endif %}" href="/parked?kind=idle&from={{ d_from }}&to={{ d_to }}">🅿️ Idle search</a>
+</div>
+<form method="get" action="/parked" class="filters">
+  <input type="hidden" name="kind" value="{{ kind }}">
+  <label>From <input type="date" name="from" value="{{ d_from }}"></label>
+  <label>To <input type="date" name="to" value="{{ d_to }}"></label>
+  <label>At least <input type="number" name="min_h" step="0.5" min="0" value="{{ min_h if min_h else '' }}" style="width:70px"> hours</label>
+  <button class="btn" type="submit">Search</button>
+  <a class="btn" href="/parked.csv?kind={{ kind }}&from={{ d_from }}&to={{ d_to }}&min_h={{ min_h }}">⬇ CSV</a>
+</form>
+<p class="muted">{{ total_n }} session{{ 's' if total_n != 1 }} · {{ tot_h|num(1) }} hours total{% if total_n > 300 %} · showing the 300 most recent{% endif %}.
+{% if kind == 'sleep' %}Sleep = the car fully asleep (TeslaMate "asleep" state).{% else %}Idle = parked and awake, with drives and charges cut out.{% endif %}
+Imported history (before Dec 2, 2026) comes from TeslaFi's coarse state log, so older sessions are approximate blocks, not minute-exact.</p>
+<div class="card" style="overflow:auto">
+<table>
+  <tr><th>Start</th><th>End</th><th>Duration</th><th>Location</th><th>Rated range lost</th></tr>
+  {% for s in sessions %}
+  <tr><td>{{ s.start|dt }}</td><td>{{ s.end|dt }}</td><td>{{ s.mins|durm }}</td><td>{{ s.loc or '—' }}</td><td>{% if s.loss_mi %}{{ s.loss_mi|num(2) }} mi{% else %}—{% endif %}</td></tr>
+  {% endfor %}
+  {% if not sessions %}<tr><td colspan="5" class="muted">No sessions match.</td></tr>{% endif %}
+</table>
+</div>
+{% endblock %}

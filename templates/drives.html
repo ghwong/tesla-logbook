@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block body %}
+<h1>Drives</h1>
+<form method="get">
+ <select name="month" onchange="this.form.submit()">
+ {% for m in months %}<option value="{{ m.m }}" {% if m.m == month %}selected{% endif %}>{{ m.m }}</option>{% endfor %}
+ </select>
+ <span class="muted">{{ total.n }} drives · {{ total.miles|num }} mi · {{ total.eff|pct }} efficiency this month</span>
+</form>
+<div style="height:10px"></div>
+{% include "_drives_table.html" %}
+<div class="pager">
+ {% if page > 1 %}<a href="?month={{ month }}&page={{ page-1 }}">← Newer</a>{% endif %}
+ {% if drives|length == 100 %}<a href="?month={{ month }}&page={{ page+1 }}">Older →</a>{% endif %}
+</div>
+{% endblock %}

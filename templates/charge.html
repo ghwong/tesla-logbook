@@ -1,0 +1,63 @@
+{% extends "base.html" %}{% block body %}
+<h1>Charge — {{ c.start_local|dt }}</h1>
+<p>{{ c.where }} · {% if c.kind == 'Supercharger' %}<span class="tag sc">Supercharger</span>{% elif c.kind == 'DC Fast' %}<span class="tag dc">DC Fast</span>{% else %}<span class="tag">AC</span>{% endif %}</p>
+<div class="tiles">
+ <div class="tile"><div class="v">{{ c.kwh_added|num(2) }} kWh</div><div class="l">Energy added</div></div>
+ {% if c.kwh_used %}<div class="tile"><div class="v">{{ c.kwh_used|num(2) }} kWh</div><div class="l">Energy used</div></div>{% endif %}
+ <div class="tile"><div class="v">{{ c.eff_pct|pct }}</div><div class="l">Efficiency</div></div>
+ <div class="tile"><div class="v">{{ c.duration_min }} min</div><div class="l">Duration</div></div>
+ <div class="tile"><div class="v">{{ c.soc_start }}% → {{ c.soc_end }}%</div><div class="l">Battery</div></div>
+ <div class="tile"><div class="v">{{ c.rated_mi_added|num(1) }} mi</div><div class="l">Rated miles added</div></div>
+ <div class="tile"><div class="v">{{ c.cost|money }}</div><div class="l">Cost</div></div>
+ <div class="tile"><div class="v">{{ c.kw_max|num }} kW</div><div class="l">Peak power</div></div>
+</div>
+
+<div class="card">
+ <h3 style="margin:0 0 6px">🔋 Battery &amp; power</h3>
+ <div class="chartbox">
+  <svg id="chChart1" width="100%" height="260" style="display:block"></svg>
+  <div class="charttip" id="chTip1"></div>
+ </div>
+ <div class="legend"><span><b style="background:#7ee2a0"></b>Battery % (left)</span><span><b style="background:#6db3f2"></b>Charger kW (right)</span></div>
+</div>
+
+<div class="card">
+ <h3 style="margin:0 0 6px">⚡ Voltage &amp; current</h3>
+ <div class="chartbox">
+  <svg id="chChart2" width="100%" height="260" style="display:block"></svg>
+  <div class="charttip" id="chTip2"></div>
+ </div>
+ <div class="legend"><span><b style="background:#e2c07e"></b>Voltage V (left)</span><span><b style="background:#e28ea0"></b>Current A (right)</span></div>
+</div>
+<p class="muted">For imported TeslaFi sessions the charger power wasn't recorded per minute, so the kW curve is computed from voltage × current. Sessions logged live by TeslaMate record power directly.</p>
+
+{% include "_charts.html" %}
+<script>
+const S = {{ samples|tojson }};
+(function(){
+  if (S.length < 2) return;
+  const xs = [S[0].t, S[S.length-1].t];
+  const idx = S.map((s, i) => [s.t, i]);
+  const kwMax = Math.max(...S.map(s => s.kw || 0), 1);
+  buildChart(document.getElementById('chChart1'), document.getElementById('chTip1'), {
+    xs, yDomain: [0, 100], y2Domain: [0, kwMax * 1.15], fill: false,
+    series: [
+      {color: '#7ee2a0', pts: S.filter(s => s.soc !== null).map(s => [s.t, s.soc])},
+      {color: '#6db3f2', axis: 2, pts: S.filter(s => s.kw !== null).map(s => [s.t, s.kw])},
+    ],
+    indexPts: idx, yFmt: v => v.toFixed(0) + '%', y2Fmt: v => v.toFixed(0), xFmt: fmtClock,
+    tip: i => { const s = S[i]; return `<b>${fmtClock(s.t)}</b><br>🔋 Battery ${s.soc}%<br>⚡ Power ${s.kw === null ? '—' : s.kw.toFixed(1) + ' kW'}`; },
+  });
+  const vs = S.filter(s => s.v !== null).map(s => s.v), as = S.filter(s => s.a !== null).map(s => s.a);
+  buildChart(document.getElementById('chChart2'), document.getElementById('chTip2'), {
+    xs, yDomain: autoDomain(vs.length ? vs : [0, 1], false), y2Domain: autoDomain(as.length ? as : [0, 1], true), fill: false,
+    series: [
+      {color: '#e2c07e', pts: S.filter(s => s.v !== null).map(s => [s.t, s.v])},
+      {color: '#e28ea0', axis: 2, pts: S.filter(s => s.a !== null).map(s => [s.t, s.a])},
+    ],
+    indexPts: idx, yFmt: v => v.toFixed(0) + ' V', y2Fmt: v => v.toFixed(0) + ' A', xFmt: fmtClock,
+    tip: i => { const s = S[i]; return `<b>${fmtClock(s.t)}</b><br>Voltage ${s.v === null ? '—' : s.v.toFixed(0) + ' V'}<br>Current ${s.a === null ? '—' : s.a.toFixed(0) + ' A'}`; },
+  });
+})();
+</script>
+{% endblock %}

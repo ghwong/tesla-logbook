@@ -1,0 +1,403 @@
+{% extends "base.html" %}
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+ .band{background:var(--band);color:var(--band-text);padding:5px 12px;border-radius:6px;margin:8px 0;font-size:13.5px;display:flex;justify-content:space-between;gap:10px}
+ .band .loss{opacity:.75;white-space:nowrap}
+ .evcard{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:8px 0}
+ .evgrid{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+ .cell .v{font-size:15.5px;font-weight:600;color:var(--text)}
+ .cell .l{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+ .daynav{display:flex;gap:14px;align-items:center;margin-bottom:6px}
+ .daynav a{font-size:19px}
+ .week{display:flex;gap:6px;margin:10px 0 2px;flex-wrap:wrap}
+ .wday{flex:1;min-width:86px;text-align:center;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:7px 4px;color:var(--text)}
+ .wday.sel{border-color:var(--link);box-shadow:0 0 0 1px var(--link) inset}
+ .wday .wd{font-size:12px;color:var(--muted)}
+ .wday .wm{font-size:14.5px;font-weight:600}
+ .wday .wk{font-size:12px;color:#57b06a}
+ .batt{font-size:17px}
+ .daylayout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
+ .drow{display:grid;gap:0 8px;align-items:center}
+ .drow.drive{grid-template-columns:0.52fr 1.5fr 1.9fr 0.85fr 1.15fr 1.55fr 1.15fr 0.85fr 0.8fr 1fr 1.05fr 0.34fr}
+ .drow.charge{grid-template-columns:0.5fr 0.75fr 1.5fr 1.05fr 0.95fr 1.15fr 0.75fr 1.15fr 1.25fr 0.75fr 0.95fr 0.85fr 0.3fr}
+ .drow .cell{padding:2px 0;min-width:0}
+ .drow .cell.div{border-left:1px solid var(--border);padding-left:14px}
+ .drow .cell .v{white-space:nowrap} .drow .cell .l{white-space:normal} .drow .cell.wrap .v{white-space:normal}
+ .drow .cell:last-child{justify-self:end;text-align:right}
+ .drow .tg{font-size:16px;font-weight:700;color:var(--text);line-height:1.15}
+ .drow .tg small{display:block;font-size:11.5px;color:var(--muted);font-weight:600}
+ @media (max-width: 1750px){ .drow.drive, .drow.charge{display:flex;flex-wrap:wrap;gap:10px 16px} .drow .cell.div{border-left:none;padding-left:0} }
+ @media (max-width: 920px){ .daylayout{grid-template-columns:1fr} }
+ .sidecard{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin:0 0 12px}
+ .sidecard h3{margin:0 0 8px;font-size:14.5px;color:var(--text)}
+ .srow{display:flex;justify-content:space-between;padding:3.5px 0;font-size:13.5px;border-bottom:1px dashed var(--border)}
+ .srow:last-child{border-bottom:none}
+ .srow .k{color:var(--muted)} .srow .v{font-weight:600;color:var(--text)}
+ .minimap{width:100%;height:104px;border-radius:8px;border:1px solid var(--border);flex:none}
+ .minimap .leaflet-control-attribution{font-size:8px;background:transparent;color:var(--muted)}
+ .donutwrap{display:flex;gap:12px;align-items:center}
+ .donutwrap .dl{font-size:12.5px;color:var(--muted)}
+ .donutwrap .dl b{color:var(--text)}
+ .statusgrid{display:flex;gap:38px;flex-wrap:wrap;align-items:flex-start}
+ .sg-lab{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+ .sg-big{font-size:34px;font-weight:750;line-height:1.15;color:var(--text)}
+ .sg-big small{font-size:17px;color:var(--muted);font-weight:600}
+ .sg-name{font-size:17px;font-weight:700;color:var(--text)}
+ .sg-sub{color:var(--muted);font-size:13px;margin-top:3px}
+ .statepill{display:inline-block;margin-top:7px;padding:2px 10px;border-radius:11px;font-size:12.5px;font-weight:600;background:var(--surface2);border:1px solid var(--border);color:var(--text)}
+ .statepill.chg{background:#2e7d46;color:#fff;border-color:#2e7d46}
+ .battbar{width:232px;max-width:100%;height:11px;border-radius:6px;background:var(--surface2);border:1px solid var(--border);overflow:hidden;margin-top:9px}
+ .battbar .fill{height:100%;background:#57b06a}
+ .battbar .fill.anim{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.28) 0 9px,rgba(255,255,255,0) 9px 18px);background-size:26px 26px;animation:battflow 16s linear infinite}
+ @keyframes battflow{from{background-position:0 0}to{background-position:-26px 0}}
+ .sg-trow{display:flex;gap:14px;justify-content:space-between;font-size:14.5px;padding:2.5px 0;min-width:132px;color:var(--text)}
+ .sg-trow span{color:var(--muted)}
+ .sg-car{position:relative;width:196px;height:104px;margin-left:auto;flex:none}
+ .sg-car svg{display:block;margin:0 auto;height:104px}
+ .tp{position:absolute;font-weight:700;font-size:14.5px;color:var(--text)}
+ .tp.fl{left:2px;top:8px}.tp.fr{right:2px;top:8px}.tp.rl{left:2px;bottom:8px}.tp.rr{right:2px;bottom:8px}
+ .chgstrip{display:flex;gap:24px;flex-wrap:wrap;align-items:center;background:var(--band-charge);border-radius:9px;padding:8px 14px;margin:0 0 10px;font-size:13.5px;color:var(--text)}
+ .chgstrip .statepill{margin-top:0}
+ .badgepop{position:absolute;background:var(--surface);border:1px solid var(--border);border-radius:9px;box-shadow:0 8px 22px var(--menu-shadow);padding:5px;z-index:6;display:flex;flex-direction:column;gap:2px}
+ .badgepop button{text-align:left;background:none;border:none;color:var(--text);padding:6px 10px;border-radius:6px;cursor:pointer;font-size:13px;white-space:nowrap;font-family:inherit}
+ .badgepop button:hover{background:var(--row-hover)}
+ .evcard.flash{animation:flashring 2.4s ease-out}
+ @keyframes flashring{0%,55%{box-shadow:0 0 0 3px var(--link)}100%{box-shadow:0 0 0 0 transparent}}
+</style>
+{% endblock %}
+{% block body %}
+{% if status %}
+<div class="card" id="statusblock" style="margin:0 0 14px;padding:16px 22px">
+ <div class="statusgrid">
+  <div>
+   <div class="sg-name">{{ status.car_name }}</div>
+   {% if status.state %}<span class="statepill{% if status.state == 'Charging' %} chg{% endif %}">{{ status.state }}{% if status.state_dur %} · {{ status.state_dur }}{% endif %}</span>{% endif %}
+   {% if status.odo_mi %}<div class="sg-sub" style="margin-top:9px">{{ status.odo_mi|num(0) }} mi</div>{% endif %}
+   {% if status.version %}<div class="sg-sub">{{ status.version }}</div>{% endif %}
+  </div>
+  {% if status.soc is not none %}
+  <div>
+   <div class="sg-lab">Battery{% if status.state == 'Charging' %} · <span style="color:#57b06a;text-transform:none;letter-spacing:0">Charging</span>{% endif %}</div>
+   <div class="sg-big">{{ status.soc }}%</div>
+   <div class="battbar"><div class="fill{% if status.state == 'Charging' %} anim{% endif %}" style="width:{{ status.soc }}%"></div></div>
+  </div>
+  {% endif %}
+  <div>
+   <div class="sg-lab">Rated range</div>
+   <div class="sg-big">{{ status.range_mi|num }} <small>mi</small></div>
+   <div class="sg-sub">{{ status.full_mi|num }} mi at 100%</div>
+  </div>
+  <div>
+   <div class="sg-lab">Temperatures</div>
+   <div class="sg-trow"><span>🏠 Inside</span><b>{{ status.in_f|num }}°F</b></div>
+   <div class="sg-trow"><span>🌤️ Outside</span><b>{{ status.out_f|num }}°F</b></div>
+  </div>
+  {% if status.tpms %}
+  <div class="sg-car">
+   <div class="tp fl">{{ status.tpms.fl|num(1) }}</div><div class="tp fr">{{ status.tpms.fr|num(1) }}</div>
+   <div class="tp rl">{{ status.tpms.rl|num(1) }}</div><div class="tp rr">{{ status.tpms.rr|num(1) }}</div>
+   <svg viewBox="0 0 120 190" aria-hidden="true">
+    <rect x="4" y="30" width="9" height="24" rx="3.5" fill="var(--muted)"/><rect x="107" y="30" width="9" height="24" rx="3.5" fill="var(--muted)"/>
+    <rect x="4" y="136" width="9" height="24" rx="3.5" fill="var(--muted)"/><rect x="107" y="136" width="9" height="24" rx="3.5" fill="var(--muted)"/>
+    <rect x="15" y="5" width="90" height="180" rx="36" fill="var(--surface2)" stroke="var(--border)" stroke-width="1.5"/>
+    <rect x="27" y="46" width="66" height="19" rx="8" fill="var(--border)" opacity="0.55"/>
+    <rect x="29" y="72" width="62" height="56" rx="13" fill="var(--surface)" stroke="var(--border)"/>
+    <rect x="27" y="140" width="66" height="14" rx="7" fill="var(--border)" opacity="0.55"/>
+   </svg>
+  </div>
+  {% endif %}
+ </div>
+</div>
+{% if status.state == 'Charging' and status.chg %}
+<div class="chgstrip">
+ <span class="statepill chg">⚡ Charging</span>
+ {% if status.chg.kwh is not none %}<span>Energy added <b>{{ status.chg.kwh|num(2) }} kWh</b></span>{% endif %}
+ {% if status.chg.mph %}<span>Charging rate <b>{{ status.chg.mph|num(1) }} mph</b></span>{% endif %}
+ {% if status.chg.v %}<span>Voltage <b>{{ status.chg.v|num(1) }} V</b></span>{% endif %}
+ {% if status.chg.a %}<span>Amperage <b>{{ status.chg.a|num(0) }} A</b></span>{% endif %}
+ {% if status.chg.kw %}<span>Power <b>{{ status.chg.kw|num(1) }} kW</b></span>{% endif %}
+</div>
+{% endif %}
+<script>
+(function(){ var blk = document.getElementById('statusblock'), hdr = document.getElementById('hdrStatus'), pill = document.getElementById('carPill');
+ if (blk && hdr){ new IntersectionObserver(function(es){ var vis = es[0].isIntersecting;
+     hdr.style.display = vis ? 'none' : 'flex';
+     if (pill) pill.style.marginLeft = vis ? 'auto' : ''; },
+   {rootMargin: '-30px 0px 0px 0px', threshold: 0}).observe(blk); } })();
+</script>
+{% endif %}
+<div class="daynav">
+ <a href="{{ url_for('day', date=prev_d) }}">‹</a>
+ <h1 style="margin:0">{{ d.strftime('%a %b %d, %Y') }}</h1>
+ <a href="{{ url_for('day', date=next_d) }}">›</a>
+ <a href="{{ url_for('day') }}" style="font-size:14px">Latest</a>
+ <form method="get" style="margin-left:auto"><input type="date" name="date" value="{{ d }}"><button type="submit">Go</button></form>
+</div>
+<div class="daylayout">
+<div>
+<div class="week">
+ {% for w in week_strip %}
+ <a class="wday{% if w.sel %} sel{% endif %}" href="{{ url_for('day', date=w.date) }}">
+  <div class="wd">{{ w.date.strftime('%a %d') }}</div>
+  <div class="wm">{% if w.miles %}{{ w.miles|num(1) }} mi{% else %}—{% endif %}</div>
+  <div class="wk">{% if w.kwh %}{{ w.kwh|num(1) }} kWh{% endif %}</div>
+ </a>
+ {% endfor %}
+</div>
+{% if chart_pts %}<h2>Battery level</h2>
+<div id="chartwrap" style="position:relative;background:var(--surface2);border:1px solid var(--border);border-radius:10px">
+ <svg id="daychart" viewBox="0 0 1040 210" style="width:100%;height:auto;display:block"></svg>
+ <div id="charttip" style="display:none;position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 6px 18px var(--menu-shadow);padding:8px 11px;font-size:13px;color:var(--text);max-width:300px;z-index:5"></div>
+</div>
+<script>
+(function(){
+ var pts = {{ chart_pts|tojson }}, segs = {{ chart_segments|tojson }};
+ var X0 = {{ chart_x0 }}, X1 = {{ chart_x1 }};
+ var W = 1040, H = 210, pL = 46, pR = 12, pT = 12, pB = 24;
+ var ys = pts.map(p => p[1]);
+ var y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+ var span = Math.max(y1 - y0, 4); y0 -= span * 0.12; y1 += span * 0.12;
+ function X(t){ return pL + (t - X0) / (X1 - X0) * (W - pL - pR); }
+ function Y(v){ return pT + (y1 - v) / (y1 - y0) * (H - pT - pB); }
+ var svg = document.getElementById('daychart'), NS = 'http://www.w3.org/2000/svg';
+ function el(n, attrs){ var e = document.createElementNS(NS, n); for (var k in attrs) e.setAttribute(k, attrs[k]); svg.appendChild(e); return e; }
+ var kindColor = {drive: '#6db3f2', charge: '#57b06a', parked: 'transparent'};
+ segs.forEach(function(s){
+   if (s.kind === 'parked') return;
+   var cs = Math.max(s.s, X0), ce = Math.min(s.e, X1);
+   if (ce <= cs) return;
+   el('rect', {x: X(cs), y: pT, width: Math.max(X(ce) - X(cs), 1.5), height: H - pT - pB, fill: kindColor[s.kind], opacity: 0.08});
+ });
+ for (var i = 0; i <= 4; i++){
+   var v = y0 + (y1 - y0) * i / 4, y = Y(v);
+   el('line', {x1: pL, x2: W - pR, y1: y, y2: y, stroke: 'currentColor', opacity: 0.14});
+   var tx = el('text', {x: pL - 7, y: y + 4, 'text-anchor': 'end', 'font-size': 11.5}); tx.textContent = v.toFixed(0) + '%'; tx.style.fill = 'var(--muted)';
+ }
+ var hourLbl = {0:'12 AM',2:'2 AM',4:'4 AM',6:'6 AM',8:'8 AM',10:'10 AM',12:'12 PM',14:'2 PM',16:'4 PM',18:'6 PM',20:'8 PM',22:'10 PM',24:'12 AM'};
+ for (var h = 0; h <= 24; h += 2){
+   var x = X(X0 + h * 3600);
+   el('line', {x1: x, x2: x, y1: pT, y2: H - pB, stroke: 'currentColor', opacity: 0.07});
+   var t2 = el('text', {x: x, y: H - 6, 'text-anchor': 'middle', 'font-size': 11.5}); t2.textContent = hourLbl[h]; t2.style.fill = 'var(--muted)';
+ }
+ var d = pts.map(function(p, i){ return (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1); }).join(' ');
+ el('path', {d: d + ' L' + X(X1) + ',' + (H - pB) + ' L' + X(X0) + ',' + (H - pB) + ' Z', fill: '#57b06a', opacity: 0.13, stroke: 'none'});
+ el('path', {d: d, fill: 'none', stroke: '#57b06a', 'stroke-width': 1.8});
+ function ptAt(t){ var best = pts[0], bd = 1e18;
+   pts.forEach(function(p){ var dd = Math.abs(p[0] - t); if (dd < bd) { bd = dd; best = p; } }); return best; }
+ var badgeGroups = [];
+ segs.forEach(function(s){
+   if (s.kind === 'parked') return;
+   var x = X(Math.max(s.s, X0)), last = badgeGroups[badgeGroups.length - 1];
+   if (last && last.kind === s.kind && x - last.x < 38) last.items.push(s);
+   else badgeGroups.push({kind: s.kind, x: x, items: [s]});
+ });
+ function scrollToEv(kind, id, href){
+   var card = document.getElementById('evc-' + kind + '-' + id);
+   if (!card) { if (href) location.href = href; return; }
+   card.scrollIntoView({behavior: 'smooth', block: 'center'});
+   card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+ }
+ var badgePop = null;
+ function closePop(){ if (badgePop) { badgePop.remove(); badgePop = null; } }
+ document.addEventListener('click', function(e){ if (badgePop && !badgePop.contains(e.target)) closePop(); });
+ function badgeClick(g, bx, by){
+   if (g.items.length === 1) { closePop(); scrollToEv(g.kind, g.items[0].id, g.items[0].href); return; }
+   closePop();
+   badgePop = document.createElement('div'); badgePop.className = 'badgepop';
+   g.items.forEach(function(s){
+     var b = document.createElement('button'); b.type = 'button'; b.textContent = s.menu;
+     b.addEventListener('click', function(){ closePop(); scrollToEv(g.kind, s.id, s.href); });
+     badgePop.appendChild(b);
+   });
+   var rect = svg.getBoundingClientRect();
+   badgePop.style.left = Math.max(2, Math.min(bx * rect.width / W, rect.width - 250)) + 'px';
+   badgePop.style.top = (by * rect.height / H + 24) + 'px';
+   document.getElementById('chartwrap').appendChild(badgePop);
+ }
+ function drawBadges(){
+  var placed = [];
+  badgeGroups.forEach(function(g){
+   var p0 = ptAt(g.items[0].s), cx = X(p0[0]), cy = Y(p0[1]);
+   var col = g.kind === 'drive' ? '#d9534f' : '#57b06a';
+   var label = (g.kind === 'drive' ? 'D' : 'C') + (g.items.length > 1 ? g.items.length : '');
+   var bw = 13 + label.length * 8.5, bx = Math.max(pL - 2, Math.min(cx - bw / 2, W - pR - bw));
+   var by = Math.max(pT + 1, cy - 36);
+   for (var row = 0; row < 4; row++){
+     var clash = placed.some(function(q){ return Math.abs(q.bx - bx) < (bw + q.bw) / 2 + 3 && Math.abs(q.by - by) < 20; });
+     if (!clash || by - 21 < pT + 1) break;
+     by -= 21;
+   }
+   placed.push({bx: bx, by: by, bw: bw});
+   var bcx = bx + bw / 2;
+   el('line', {x1: cx, x2: cx, y1: Math.min(by + 18, cy - 5), y2: cy - 5, stroke: col, 'stroke-width': 1, 'stroke-dasharray': '2 2', 'pointer-events': 'none'});
+   el('circle', {cx: cx, cy: cy, r: 4.2, fill: '#fff', stroke: col, 'stroke-width': 2, 'pointer-events': 'none'});
+   var bg = el('g', {style: 'cursor:pointer'});
+   var r = document.createElementNS(NS, 'rect');
+   r.setAttribute('x', bx); r.setAttribute('y', by); r.setAttribute('width', bw); r.setAttribute('height', 18);
+   r.setAttribute('rx', 5); r.setAttribute('fill', col); bg.appendChild(r);
+   var tx = document.createElementNS(NS, 'text');
+   tx.setAttribute('x', bcx); tx.setAttribute('y', by + 13); tx.setAttribute('text-anchor', 'middle');
+   tx.setAttribute('font-size', 11.5); tx.setAttribute('font-weight', 700); tx.setAttribute('fill', '#fff');
+   tx.textContent = label; bg.appendChild(tx);
+   bg.addEventListener('click', function(e){ e.stopPropagation(); badgeClick(g, bx, by); });
+  });
+ }
+ var vline = el('line', {y1: pT, y2: H - pB, stroke: 'currentColor', opacity: 0.4, visibility: 'hidden'});
+ var dot = el('circle', {r: 4.5, fill: '#57b06a', stroke: '#fff', 'stroke-width': 1.5, visibility: 'hidden'});
+ var hit = el('rect', {x: 0, y: 0, width: W, height: H, fill: 'transparent'});
+ drawBadges();
+ var tip = document.getElementById('charttip'), wrap = document.getElementById('chartwrap');
+ function fmtTime(t){ return new Date(t * 1000).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit', timeZone: '{{ APP_TZ }}'}); }
+ hit.addEventListener('mousemove', function(e){
+   var rect = svg.getBoundingClientRect();
+   var mx = (e.clientX - rect.left) * W / rect.width;
+   var t = X0 + (mx - pL) / (W - pL - pR) * (X1 - X0);
+   var best = pts[0], bd = 1e18;
+   for (var i = 0; i < pts.length; i++){ var dd = Math.abs(pts[i][0] - t); if (dd < bd) { bd = dd; best = pts[i]; } }
+   vline.setAttribute('x1', X(best[0])); vline.setAttribute('x2', X(best[0])); vline.setAttribute('visibility', 'visible');
+   dot.setAttribute('cx', X(best[0])); dot.setAttribute('cy', Y(best[1])); dot.setAttribute('visibility', 'visible');
+   var seg = null;
+   for (var j = 0; j < segs.length; j++){ if (best[0] >= segs[j].s && best[0] <= segs[j].e) { seg = segs[j]; break; } }
+   var html = '<b>' + best[1].toFixed(1) + '%</b> at ' + fmtTime(best[0]);
+   if (seg) html += '<br><b>' + seg.title + '</b><br>' + seg.detail;
+   tip.innerHTML = html; tip.style.display = 'block';
+   var wrect = wrap.getBoundingClientRect();
+   var px = (e.clientX - wrect.left) + 14;
+   if (px > wrect.width - 240) px = (e.clientX - wrect.left) - 250;
+   tip.style.left = px + 'px'; tip.style.top = '10px';
+ });
+ hit.addEventListener('mouseleave', function(){ tip.style.display = 'none'; vline.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); });
+})();
+</script>{% endif %}
+<h2>Timeline</h2>
+{% for ev in timeline %}
+ {% if ev.kind == 'parked' %}
+  <div class="band"><span>Parked · {{ ev.mins // 60 }}h {{ ev.mins % 60 }}m · {{ ev.start|tm }} – {{ ev.end|tm }}</span>{% if ev.loss_mi %}<span class="loss">−{{ ev.loss_mi|num(2) }} mi</span>{% endif %}</div>
+ {% elif ev.kind == 'drive' %}
+  {% set d = ev.obj %}
+  <div class="evcard" id="evc-drive-{{ d.id }}">
+   <div class="drow drive">
+    <div class="cell tg">{{ d.start_local.strftime('%I:%M') }}<small>{{ d.start_local.strftime('%p') }}</small></div>
+    <div class="minimap" data-drive="{{ d.id }}"></div>
+    <div class="cell wrap"><div class="v">{% if d.from == 'Home' %}🏠 {% else %}📍 {% endif %}{{ d.from }}</div><div class="l">From</div>
+      <div class="v" style="margin-top:5px">{% if d.to == 'Home' %}🏠 {% else %}📍 {% endif %}{{ d.to }}</div><div class="l">To</div></div>
+    <div class="cell div"><div class="v">{{ d.duration_min if d.duration_min is not none else "…" }} Minutes</div><div class="l">{{ d.start_local|tm }} –<br>{{ d.end_local|tm }}</div></div>
+    <div class="cell div"><div class="v">{{ d.socf_used|batt_icon }} {{ d.socf_used|num(2) }}%</div><div class="l">{{ d.socf_start|num(1) }}% – {{ d.socf_end|num(1) }}%<br>gauge {{ d.soc_start }}% – {{ d.soc_end if d.soc_end is not none else "…" }}%</div></div>
+    <div class="cell div"><div class="v">{{ d.miles|num(2) }} Miles Driven</div><div class="l">{{ d.rated_mi|num(2) }} Rated Miles Used<br>Odo {{ d.odo_start|num(1) }} – {{ d.odo_end|num(1) }}</div></div>
+    <div class="cell div"><div class="v">{{ d.kwh|num(2) }} kWh</div><div class="l">{{ d.wh_mi|num }} Wh/mi<br>{{ d.eff_pct|pct }} Efficiency</div></div>
+    <div class="cell div"><div class="v">{{ d.cost_est|money }}</div><div class="l">Cost<br>{{ d.mpge|num(1) }} MPGe</div></div>
+    <div class="cell div"><div class="v">{{ d.mph_avg|num }} mph</div><div class="l">Avg speed<br>Max {{ d.mph_max|num }} mph</div></div>
+    <div class="cell div"><div class="v">Out {{ d.out_f|num(1) }}°F</div><div class="l">In {{ d.in_f|num(1) }}°F{% if d.tpms_avg %}<br>{{ d.tpms_avg|num(1) }} psi tires{% endif %}</div></div>
+    <div class="cell div"><div class="v">{% if d.wx %}{{ d.wx.icon }} {{ d.wx.cond }}{% else %}—{% endif %}</div><div class="l">{% if d.wx %}{{ d.wx.temp_f|num(1) }}°F<br>🌬️ {{ d.wx.wind_mph|num(1) }} mph wind{% endif %}</div></div>
+    <div class="cell"><div class="v"><a href="{{ url_for('drive_detail', did=d.id) }}" title="Drive details">☰</a></div><div class="l">Drive<br>{{ d.tf_num }}</div></div>
+   </div>
+   {% if d.elev_strip %}
+   <div style="margin-top:8px">{{ d.elev_strip|safe }}
+    <div class="muted" style="font-size:12.5px">Elevation · Gain {{ d.gain_ft|num }} ft / Loss −{{ d.loss_ft|num }} ft / Total {{ d.elev_ft|sgn }} ft</div>
+   </div>
+   {% endif %}
+  </div>
+ {% elif ev.kind == 'charge' and not ev.obj.extra %}
+  {% set c = ev.obj %}
+  <div class="evcard" id="evc-charge-{{ c.id }}">
+   <div class="drow charge">
+    <div class="cell tg">{{ c.start_local.strftime('%I:%M') }}<small>{{ c.start_local.strftime('%p') }}</small></div>
+    <div class="cell" style="text-align:center"><div class="v" style="font-size:21px">⚡</div><div class="l">Charge<br>{{ 'complete' if c.end_local else 'in progress' }}</div></div>
+    <div class="cell wrap"><div class="v">{% if c.where == 'Home' %}🏠 {% else %}📍 {% endif %}{{ c.where }}</div><div class="l">{{ c.kind }} charge</div></div>
+    <div class="cell div"><div class="v">{{ c.duration_min if c.duration_min is not none else "…" }} Minutes</div><div class="l">{{ c.start_local|tm }} –<br>{{ c.end_local|tm }}</div></div>
+    <div class="cell div"><div class="v">{{ ((c.soc_end - c.soc_start) if (c.soc_end is not none and c.soc_start is not none) else none)|batt_icon }} {{ (c.soc_end - c.soc_start) if (c.soc_end is not none and c.soc_start is not none) else "—" }}%</div><div class="l">{{ c.soc_start }}% – {{ c.soc_end if c.soc_end is not none else "in progress" }}</div></div>
+    <div class="cell div"><div class="v">{{ c.kwh_added|num(2) }} kWh</div><div class="l">Added{% if c.kwh_used %}<br>Used {{ c.kwh_used|num(2) }} kWh{% endif %}</div></div>
+    <div class="cell div"><div class="v">{{ c.eff_pct|pct }}</div><div class="l">Efficiency</div></div>
+    <div class="cell div"><div class="v">{{ c.v_avg|num(1) }} V</div><div class="l">Avg voltage<br>Max {{ c.v_max|num(1) }} V</div></div>
+    <div class="cell div"><div class="v">{{ c.a_avg|num(1) }} A</div><div class="l">Avg amps<br>Max {{ c.a_max|num(1) }} A · {{ c.kw_max|num(1) }} kW</div></div>
+    <div class="cell div"><div class="v">{{ c.cost|money }}</div><div class="l">Charge cost</div></div>
+    <div class="cell div"><div class="v">{{ c.rated_mi_added|num(2) }} mi</div><div class="l">Miles added</div></div>
+    <div class="cell div"><div class="v">{{ c.odo_mi|num(1) }}</div><div class="l">Odometer</div></div>
+    <div class="cell"><div class="v"><a href="{{ url_for('charge_detail', cid=c.id) }}" title="Charge details">☰</a></div><div class="l">Charge<br>{{ c.tf_num }}</div></div>
+   </div>
+  </div>
+ {% endif %}
+{% endfor %}
+{% if not timeline %}<p class="muted">No activity recorded on this day.</p>{% endif %}
+{% if drives %}
+<h2>Day map</h2>
+<div id="map"></div>
+{% endif %}
+</div>
+<aside>
+ <div class="sidecard" style="display:flex;justify-content:space-between;align-items:center">
+  <h3 style="margin:0">🔋 Battery used</h3><span style="font-size:19px;font-weight:700">{{ tot.batt_used_pct|num(2) }}%</span>
+ </div>
+ {% if tot.drives_n %}
+ <div class="sidecard"><h3>🚗 {{ tot.drives_n }} Drive{{ 's' if tot.drives_n != 1 }}</h3>
+  <div class="srow"><span class="k">Total miles driven</span><span class="v">{{ tot.miles|num(2) }}</span></div>
+  <div class="srow"><span class="k">Rated miles used</span><span class="v">{{ tot.rated|num(2) }}</span></div>
+  <div class="srow"><span class="k">Efficiency</span><span class="v">{{ tot.eff|pct }}</span></div>
+  <div class="srow"><span class="k">Time driven</span><span class="v">{{ tot.mins }} min</span></div>
+  <div class="srow"><span class="k">kWh used</span><span class="v">{{ tot.kwh|num(2) }} kWh</span></div>
+  <div class="srow"><span class="k">Wh/mi</span><span class="v">{{ tot.wh_mi|num }}</span></div>
+  <div class="srow"><span class="k">Cost (at ${{ RATE }}/kWh)</span><span class="v">{{ tot.cost_drives|money }}</span></div>
+ </div>{% endif %}
+ {% if tot.parked_mins %}
+ <div class="sidecard"><h3>🅿️ Parked</h3>
+  <div class="srow"><span class="k">Total time</span><span class="v">{{ tot.parked_mins // 60 }}h {{ tot.parked_mins % 60 }}m</span></div>
+  <div class="srow"><span class="k">Range lost</span><span class="v">{{ tot.loss_mi|num(2) }} mi</span></div>
+  <div class="srow"><span class="k">Energy lost</span><span class="v">{{ tot.loss_kwh|num(2) }} kWh</span></div>
+ </div>{% endif %}
+ {% if tot.charges_n %}
+ <div class="sidecard"><h3>⚡ {{ tot.charges_n }} Charge{{ 's' if tot.charges_n != 1 }}</h3>
+  <div class="srow"><span class="k">kWh added</span><span class="v">{{ tot.chg_kwh|num(2) }} kWh</span></div>
+  <div class="srow"><span class="k">Rated miles added</span><span class="v">{{ tot.chg_rated|num(2) }}</span></div>
+  <div class="srow"><span class="k">Total cost</span><span class="v">{{ tot.chg_cost|money }}</span></div>
+  <div class="srow"><span class="k">Time charging</span><span class="v">{{ tot.chg_mins }} min</span></div>
+ </div>{% endif %}
+ {% if tot.loss_mi %}
+ <div class="sidecard"><h3>👻 Phantom battery drain</h3>
+  <div class="srow"><span class="k">Loss rate</span><span class="v">{{ tot.phantom_mph|num(2) }} mi/hr</span></div>
+  <div class="srow"><span class="k">Range lost</span><span class="v">{{ tot.loss_mi|num(2) }} mi</span></div>
+  <div class="srow"><span class="k">Energy lost</span><span class="v">{{ tot.loss_kwh|num(2) }} kWh</span></div>
+ </div>{% endif %}
+ <div class="sidecard"><h3>Day split</h3>
+  <div class="donutwrap">{{ tot.donut|safe }}
+   <div>{% for label, mins, color, pct in tot.donut_legend %}
+    <div class="dl"><span style="color:{{ color }}">●</span> <b>{{ label }}</b> {{ mins // 60 }}h {{ mins % 60 }}m · {{ pct|num(0) }}%</div>
+   {% endfor %}</div>
+  </div>
+ </div>
+</aside>
+</div>
+{% if drives %}
+<script>
+ var all = {{ map_pts|tojson }};
+ var map = L.map('map');
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(map);
+ var bounds = null, colors = ['#6db3f2','#7ee2a0','#e2c07e','#e28ea0','#b49ae2'];
+ var i = 0;
+ Object.values(all).forEach(function(pts){
+   if (!pts.length) return;
+   var line = L.polyline(pts.map(p => [p.lat, p.lng]), {color: colors[i++ % colors.length], weight: 4}).addTo(map);
+   L.marker([pts[0].lat, pts[0].lng]).addTo(map);
+   L.marker([pts[pts.length-1].lat, pts[pts.length-1].lng]).addTo(map);
+   bounds = bounds ? bounds.extend(line.getBounds()) : line.getBounds();
+ });
+ if (bounds) map.fitBounds(bounds, {padding: [25, 25]});
+ document.querySelectorAll('.minimap').forEach(function(div){
+   div.style.cursor = 'pointer';
+   div.title = 'Open drive details';
+   div.addEventListener('click', function(){ location.href = '/drive/' + div.dataset.drive; }, true);
+   var pts = all[div.dataset.drive];
+   if (!pts || !pts.length) { div.style.display = 'none'; return; }
+   var mm = L.map(div, {zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
+                       boxZoom: false, keyboard: false, touchZoom: false});
+   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OSM'}).addTo(mm);
+   var line = L.polyline(pts.map(p => [p.lat, p.lng]), {color: '#1668b4', weight: 3.5}).addTo(mm);
+   L.circleMarker([pts[0].lat, pts[0].lng], {radius: 4, color: '#57b06a', fillColor: '#57b06a', fillOpacity: 1}).addTo(mm);
+   L.circleMarker([pts[pts.length-1].lat, pts[pts.length-1].lng], {radius: 4, color: '#d9534f', fillColor: '#d9534f', fillOpacity: 1}).addTo(mm);
+   mm.fitBounds(line.getBounds(), {padding: [10, 10]});
+ });
+</script>
+{% endif %}
+<p class="muted">Battery % on drive cards is fractional, computed from rated range against your car's estimated 100% range ({{ full_mi|num(1) }} mi) — the same method TeslaFi uses; the car's gauge only reports whole %. Drive cost is energy used × ${{ RATE }}/kWh (your Home rate). Parked bands are the gaps between recorded drives and charges; the −mi figure is rated range lost while parked. TeslaFi splits parked time into Sleeps and Idles; TeslaMate's imported state history is too coarse for that split on past days, so the sidebar shows one Parked total — live-logged days will sharpen this.</p>
+{% endblock %}
